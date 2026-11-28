@@ -1,0 +1,4 @@
+() => { const A = window.__aoh, W = A.W, O = W.occ; if (!O || !O.st) return JSON.stringify({ ended: W.fates.ended, occ: !!O, st: false });
+  const h = W.hist.map(e => e.h), n = re => h.filter(x => re.test(x)).length, cs = W.civs.filter(c => c.alive && !c.machine);
+  return JSON.stringify({ ended: W.fates.ended, res: !!O.res, st: cs.map(c => c.trait[0] + ':' + (A.occStOf(c) || '-')).join(' '), kneel: n(/pale spires rise|mixed town together|festival at the foot/), betray: n(/betray a rebel cell/), sab: n(/Rebels of .* (set|strike at)/), strike: n(/The Hevari strike back/), burnt: O.burnt || 0,
+    sold: n(/Smugglers of .* (sell|trade) stolen/), seized: n(/seize a smugglers/), tech: Math.round(O.tech || 0), watch: n(/Watchers of/), disc: Object.values(O.kn || {}).map(v => Math.floor(Math.min(3, v))).join(','), towers: O.towers.map(t => t.state[0] + Math.round(t.g * 100)).join(' ') }); }
