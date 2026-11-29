@@ -81,7 +81,7 @@ async def main():
           const old = JSON.parse(JSON.stringify(d)); delete old.occ.al; delete old.occ.saidC; const o2 = A.sanitizeWorld(old).occ; A.loadWorld(old); for (let k = 0; k < 3; k++) A.occTick(1); const grown = A.W.occ.al.length;
           return JSON.stringify({ same: JSON.stringify(back.occ) === JSON.stringify(d.occ), n: d.occ.al.length, bad: [b2.al.length, b2.al.slice(0, 5), b2.saidC], old: [o2.al === undefined, o2.saidC === undefined], grown }); }'''))
         check('strange ground is saved and loaded back exactly', r['same'] and r['n'] == 120, str(r)[:150])
-        check('bad values clamped; an OCC-01 save without it loads and starts it', r['bad'][0] == 120 and r['bad'][1] == [1, 0, 0, .5, 0] and r['bad'][2] == {'3': 7} and r['old'] == [True, True] and r['grown'] == 120, str(r['bad']) + str(r['old']))
+        check('bad values clamped; an OCC-01 save without it loads and starts it', r['bad'][0] == 120 and r['bad'][1] == [1, 0, 0, .5, 0] and r['bad'][2] == {'3': 63} and r['old'] == [True, True] and r['grown'] == 120, str(r['bad']) + str(r['old']))
         print('errors:', errs[:3] if errs else 'no errors'); results.append(not errs)
         print(f'{sum(results)}/{len(results)} passed')
         await b.close()
