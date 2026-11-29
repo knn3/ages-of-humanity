@@ -522,7 +522,7 @@ function drawGalaxy(c2, w, h, sx, sy) {
     c2.fill();
   }
   // settled stars: a small dot in their people's colour, no labels or lines; a left click on it (or its chronicle lines) opens the world
-  for (const st of W.stars || []) { const [x, y] = starPos(st.star), px = sx + x * s, py = sy + y * s, c = civById(st.civ); if (Math.hypot(px - sx, py - sy) < 14) continue; c2.fillStyle = st.hev ? CLI_COL : c ? c.color : '#c9a27c'; c2.globalAlpha = .7 * k; c2.beginPath(); c2.arc(px, py, 1.6, 0, 6.2832); c2.fill(); c2.globalAlpha = 1;
+  for (const st of W.stars || []) { const [x, y] = starPos(st.star), px = sx + x * s, py = sy + y * s, c = civById(st.civ); if (Math.hypot(px - sx, py - sy) < 14) continue; c2.fillStyle = st.hev ? CLI_COL : st.ark ? ARK_COL : c ? c.color : '#c9a27c'; c2.globalAlpha = .7 * k; c2.beginPath(); c2.arc(px, py, 1.6, 0, 6.2832); c2.fill(); c2.globalAlpha = 1;
     if (k > .3) V.orbPicks.push({ x: px, y: py, r: 7, kind: 'starcol', c, i: W.stars.indexOf(st), d: st }); }
   // SIL-01 the ruins among the stars: a dim crossed ring where each dead civilisation was found, turning with the disc
   if (W.sil && k > .3) for (let i = 0; i < W.sil.sites.length; i++) { const t = W.sil.sites[i], a = t.a + gOmega(t.r) * T, px = gx + t.r * Math.cos(a) * R, py = gy + t.r * Math.sin(a) * R;
@@ -545,7 +545,7 @@ const lostMarks = () => W.lost || [];
 // what the lens is showing: { kind: 'ship', sh } or { kind: 'lost', m }, or null when closed or no longer there
 function lensTarget() {
   const L = V.lensShip; if (!L) return null;
-  if (L.kind === 'ship') { const sh = (W.ships || []).find(x => x.id === L.id); return sh ? { kind: 'ship', sh, star: sh.star, civ: sh.civ, name: sh.name, id: sh.id, from: sh.from != null ? sh.from : null, hev: !!sh.hev } : null; }
+  if (L.kind === 'ship') { const sh = (W.ships || []).find(x => x.id === L.id); return sh ? { kind: 'ship', sh, star: sh.star, civ: sh.civ, name: sh.name, id: sh.id, from: sh.from != null ? sh.from : null, hev: !!sh.hev, ark: !!sh.ark } : null; }
   const m = (W.lost || []).find(x => x.id === L.id); return m ? { kind: 'lost', m, star: m.star, civ: m.civ, name: m.name || 'Ship', id: m.id, from: m.from != null ? m.from : null, hev: !!m.hev } : null;
 }
 const lensOn = () => galK() > .3 && !!lensTarget();
@@ -592,7 +592,7 @@ function drawLens(c2, w, h, sx, sy) {
   if (V.lensShip && galK() < .3 && !V.zGlide) { V.lensShip = null; return; }   // zoomed back in: the lens closes
   const T = lensTarget(); if (V.lensShip && !T && !V.zGlide) { V.lensShip = null; return; }   // the ship arrived or was forgotten
   if (!T || galK() < .3) return;
-  const a = smooth(.3, .6, galK()), L = lensBox(w, h, sx, sy), R = L.r, c = civById(T.civ), col = T.hev ? CLI_COL : c ? c.color : '#c9a27c';
+  const a = smooth(.3, .6, galK()), L = lensBox(w, h, sx, sy), R = L.r, c = civById(T.civ), col = T.hev ? CLI_COL : T.ark ? ARK_COL : c ? c.color : '#c9a27c';
   c2.save(); c2.globalAlpha = a;
   // leader line from the Sun to the rim
   const ang = Math.atan2(sy - L.y, sx - L.x), ex = L.x + Math.cos(ang) * R, ey = L.y + Math.sin(ang) * R;
@@ -605,7 +605,8 @@ function drawLens(c2, w, h, sx, sy) {
   c2.strokeStyle = 'rgba(201,162,124,.12)'; c2.lineWidth = 1; for (const d of [.02, .08]) { c2.beginPath(); c2.arc(L.x, L.y, lensR(d) * R, 0, 6.2832); c2.stroke(); }
   // title: the ship's name; under the disc, how to close it
   c2.textAlign = 'center'; c2.textBaseline = 'alphabetic';
-  c2.fillStyle = 'rgba(232,214,180,.95)'; c2.font = '13px Marcellus, serif'; c2.fillText((T.kind === 'lost' ? 'The lost ' : 'The ') + T.name, L.x, L.y - R - (T.hev ? 23 : 9));
+  c2.fillStyle = 'rgba(232,214,180,.95)'; c2.font = '13px Marcellus, serif'; c2.fillText((T.kind === 'lost' ? 'The lost ' : 'The ') + T.name, L.x, L.y - R - (T.hev || T.ark ? 23 : 9));
+  if (T.ark) { c2.fillStyle = 'rgba(240,214,160,.92)'; c2.font = 'italic 10.5px "IBM Plex Sans Condensed", sans-serif'; c2.fillText('the hidden ark, fleeing the Hevari', L.x, L.y - R - 9); }
   if (T.hev) { c2.fillStyle = 'rgba(201,189,247,.92)'; c2.font = 'italic 10.5px "IBM Plex Sans Condensed", sans-serif'; c2.fillText('under the Hevari banner', L.x, L.y - R - 9); }
   c2.fillStyle = 'rgba(200,196,186,.6)'; c2.font = '10.5px "IBM Plex Mono", monospace'; c2.fillText('Esc or click outside to close', L.x, L.y + R + 16);
   // the Sun
@@ -728,6 +729,7 @@ function worldLines(st) {
   const c = civById(st.civ), out = [];
   out.push(`Around ${XSTARS[st.star][0]}, ${starLy(st.star)}.`);
   out.push(st.from != null ? `Settled in ${fmtYear(st.t0)} by the crew of the ${st.name}, sent from ${st.fromW || XSTARS[st.from][0]} around ${XSTARS[st.from][0]}${c ? ', a colony of the ' + c.name : ''}.` : `Settled in ${fmtYear(st.t0)} by the crew of the ${st.name}${c ? ', sent by the ' + c.name : ''}.`);
+  if (st.ark) out.push('Founded by the hidden ark that escaped the Hevari occupation: the last free humans, carrying the songs and seeds of every people on Earth.');
   if (st.hev) out.push('A labour colony of the Hevari, worked by human levies under the three suns.');
   else if (st.freed) out.push('Its ship left Earth under the Hevari banner; the levy tore it down on the way and founded a free world.');
   out.push(`${fmtPop(st.pop)} people live here now.`);
@@ -1125,7 +1127,7 @@ const txt = (arr, era) => typeof arr === 'string' ? arr : arr[Math.min(arr.lengt
 function listHTML(cs) { const a = cs.map(c => nm(c)); if (a.length < 2) return a.join(''); return a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
 function fmtYear(y) { y = Math.round(y); if (y <= 0) return Math.max(1, Math.abs(y)).toLocaleString('en-US') + ' BCE'; return y + ' CE'; }
 function fmtPop(p) { if (p < 1e4) return Math.round(p).toLocaleString('en-US'); if (p < 1e6) return (p / 1e3).toFixed(p < 1e5 ? 1 : 0) + 'k'; if (p < 1e9) return (p / 1e6).toFixed(p < 1e8 ? 1 : 0) + 'M'; return (p / 1e9).toFixed(2) + 'B'; }
-const fmtSpan = n => Math.round(n).toLocaleString('en-US') + ' years';
+const fmtSpan = n => Math.round(n).toLocaleString('en-US') + (Math.round(n) === 1 ? ' year' : ' years');
 const aOrAn = w => /^(?!One|Uni|Eu)[AEIOU]/i.test(w) ? 'an' : 'a';
 // the chronicle keeps the latest 260 lines; the whole story (up to HIST_MAX lines, oldest first) is kept in W.hist for "See all"
 const HIST_MAX = 5000;
@@ -2115,7 +2117,7 @@ function shipTick(dt) {
   // SV-07: a large, old star colony sends a ship of its own to the nearest free star, so settlement spreads outward from colony
   // to colony, not only from the home world. One ship in flight per colony; only to a star no one holds or is heading for.
   for (const st of [...W.stars]) {
-    if (st.hev || st.pop < COL_SHIP_POP || W.year - st.t0 < COL_SHIP_AGE || W.ships.length >= SHIPS_MAX || W.ships.some(sh => sh.from === st.star)) continue;
+    if (st.hev || st.ark || st.pop < COL_SHIP_POP || W.year - st.t0 < COL_SHIP_AGE || W.ships.length >= SHIPS_MAX || W.ships.some(sh => sh.from === st.star)) continue;
     if (Math.random() >= dt * COL_SHIP_RATE * (W.sil && civById(st.civ) ? silShips(civById(st.civ)) : 1)) continue;
     const si = nearFreeStar(st.star); if (si < 0) continue;
     const [ax, ay] = starXY(st.star), [bx, by] = starXY(si), sh = launchShip(st.civ, si, st.star, Math.hypot(bx - ax, by - ay) * .5), c = civById(st.civ);
@@ -2132,18 +2134,19 @@ function shipTick(dt) {
       else if (roll < .2) { sh.crew *= .6; shipLog(sh, 'mutiny'); log(`Mutiny aboard the ${esc(sh.name)}, sent by ${esc(who)}. The rebels take the bridge and change the ship's laws.`, 'event', sh.id); }
       else if (roll < .35) { sh.crew *= .5; shipLog(sh, 'plague'); log(`Plague aboard the ${esc(sh.name)}. Half its crew die between the stars.`, 'event', sh.id); }
       else if (roll < .5) { if (!sh.forgot) shipLog(sh, 'forgot'); sh.forgot = true; log(`On the ${esc(sh.name)}, the crew have forgotten they are on a ship. Their priests teach that the corridors are the whole world.`, 'event', sh.id); }
-      else if (roll < .56) { W.ships.splice(W.ships.indexOf(sh), 1); shipLog(sh, 'lost'); (W.lost = W.lost || []).push({ id: sh.id, star: sh.star, civ: sh.civ, f: clamp(f, 0, 1), t: W.simTime, name: sh.name, log: sh.log, ...(sh.from != null ? { from: sh.from } : {}), ...(sh.hev ? { hev: 1 } : {}) }); if (W.lost.length > LOST_MAX) W.lost.shift(); log(`The ${esc(sh.name)} falls silent somewhere between the stars. No one will ever know why.`, 'event', sh.id); continue; }
+      else if (roll < .56 && !sh.ark) { W.ships.splice(W.ships.indexOf(sh), 1); shipLog(sh, 'lost'); (W.lost = W.lost || []).push({ id: sh.id, star: sh.star, civ: sh.civ, f: clamp(f, 0, 1), t: W.simTime, name: sh.name, log: sh.log, ...(sh.from != null ? { from: sh.from } : {}), ...(sh.hev ? { hev: 1 } : {}) }); if (W.lost.length > LOST_MAX) W.lost.shift(); log(`The ${esc(sh.name)} falls silent somewhere between the stars. No one will ever know why.`, 'event', sh.id); continue; }
     }
     if (f >= 1) {
       W.ships.splice(W.ships.indexOf(sh), 1);
       shipLog(sh, 'arrive');
       const st = { star: sh.star, civ: sh.civ, name: sh.name, pop: sh.crew, t0: Math.round(W.year), forgot: !!sh.forgot, log: sh.log, sid: sh.id };
-      if (sh.hev) st.hev = 1; if (sh.freed) st.freed = 1;
+      if (sh.hev) st.hev = 1; if (sh.freed) st.freed = 1; if (sh.ark) st.ark = 1;
       if (sh.from != null) { st.from = sh.from; st.fromW = sh.fromW || XSTARS[sh.from][0]; }
       st.world = worldName(st); W.stars.push(st);
-      const home = sh.hev ? 'Its levy will work it for the Hevari, under the three suns, and will not come home.' : sh.from != null ? `${c && c.alive ? esc('The ' + c.name) + ' now hold another star, settled' : 'A new colony is born,'} from ${esc(st.fromW)} and not from Earth.` : c && c.alive ? esc('The ' + c.name) + ' have a colony among the stars.' : 'Its settlers have no homeland left to answer to.';
+      const home = sh.ark ? 'Its people are the last free humans, and the first of a new beginning.' : sh.hev ? 'Its levy will work it for the Hevari, under the three suns, and will not come home.' : sh.from != null ? `${c && c.alive ? esc('The ' + c.name) + ' now hold another star, settled' : 'A new colony is born,'} from ${esc(st.fromW)} and not from Earth.` : c && c.alive ? esc('The ' + c.name) + ' have a colony among the stars.' : 'Its settlers have no homeland left to answer to.';
       log(`After ${fmtSpan(Math.max(1, Math.round(W.year - sh.y0)))}, the ${esc(sh.name)} reaches ${esc(XSTARS[sh.star][0])}.${sh.forgot ? ' Its crew step out under a strange sun and remember, at last, what they are.' : ''} ${home}` + ` They call their new world ${esc(st.world)}.`, sh.hev ? 'fate' : 'world', sh.id);
-      banner(sh.hev ? 'A Hevari labour world' : 'A new star', `${XSTARS[sh.star][0]} · ${sh.name}`, sh.hev ? CLI_COL : c ? c.color : '#c9a27c');
+      if (sh.ark && W.occ && W.occ.fin && W.occ.fin.ship === sh.id && !W.occ.fin.out) occEnd('exodus');
+      else banner(sh.hev ? 'A Hevari labour world' : 'A new star', `${XSTARS[sh.star][0]} · ${sh.name}`, sh.hev ? CLI_COL : c ? c.color : '#c9a27c');
     }
   }
   for (const st of W.stars) st.pop = Math.min(5e8, st.pop * (1 + .01 * dt));
@@ -2390,6 +2393,7 @@ function occTick(dt) {
   resTick(dt);
   occStTick(dt);
   cliTick(dt);
+  occEndTick(dt);
 }
 function occWithdraw() {
   const S = W.occ; if (!S) return false; const live = S.towers.filter(t => t.state === 'grow'); if (!live.length) return false;
@@ -2474,7 +2478,7 @@ function occBurn(t, pow, floor) {
   return g0 - t.g;
 }
 function occStTick(dt) {
-  const S = W.occ; if (!S || !occLive()) return; const st = S.st || (S.st = {}), C = S.saidC || (S.saidC = {});
+  const S = W.occ; if (!S || !occLive() || occOut()) return; const st = S.st || (S.st = {}), C = S.saidC || (S.saidC = {});
   for (const c of alive()) {
     if (c.machine) continue;
     if (!st[c.id]) st[c.id] = OCC_ST_OF[c.trait] || 'study';
@@ -2500,8 +2504,8 @@ const OCC_RUN = {
   },
   sabot(c) {
     const t = occNearest(c.x); if (!t) return null; const cache = occCacheOf(c), pow = (.12 + .1 * Math.random()) * (c.era >= 10 ? 1 : .6) * (cache ? OCC_CACHE_K : 1);
-    const d = occBurn(t, pow, cache ? 0 : OCC_FLOOR); W.occ.sab = (W.occ.sab || 0) + 1;
-    if (t.state === 'grow') log(fillT(d > .01 ? `Rebels of {civ} slip past the Hevari guards and set ${esc(t.name)} on fire.${cache ? ' Weapons from a hidden cache make the blaze worse.' : ''}` : `Rebels of {civ} strike at ${esc(t.name)}, but the Hevari rebuild faster than they can burn.`, names(c)), 'war');
+    const fl = occFloor(c), d = occBurn(t, pow * (!cache && !fl ? 1.25 : 1), fl); W.occ.sab = (W.occ.sab || 0) + 1; W.occ.tech = +((W.occ.tech || 0) + .2).toFixed(3);
+    if (t.state === 'grow') log(fillT(d > .01 ? `Rebels of {civ} slip past the Hevari guards and set ${esc(t.name)} on fire.${cache ? ' Weapons from a hidden cache make the blaze worse.' : !fl ? ' Smuggled Hevari tech makes the blaze worse.' : ''}` : `Rebels of {civ} strike at ${esc(t.name)}, but the Hevari rebuild faster than they can burn.`, names(c)), 'war');
     if (Math.random() < .5) { c.pop *= .94; c.stability = Math.max(0, c.stability - 6); log(fillT('The Hevari strike back at {civ}. Villages burn in return, and the rebels melt into the hills.', names(c)), 'war'); }
     return null;
   },
@@ -2555,11 +2559,104 @@ function cliLevy(c, force) {
   return e;
 }
 function cliTick(dt) {
-  const S = W.occ; if (!S || !occLive()) return;
+  const S = W.occ; if (!S || !occLive() || occOut()) return;
   if (!S.cli) { const ok = S.towers.some(t => t.state === 'grow' && t.g >= .5) && (W.simTime - S.t0 >= CLI_T || (S.res && W.simTime - S.res.t0 >= CLI_RES_T)); if (!ok) return; cliBegin(); }
   const C = S.cli, age = W.simTime - C.t0;
   for (let k = 0; k < CLI_SAY.length; k++) if (!(C.said & (1 << k)) && age > 30 + k * 60) { C.said |= 1 << k; log(CLI_SAY[k], 'fate'); }
   for (const c of alive()) { if (c.machine || c.pop < 5000) continue; const k = occStOf(c); if (Math.random() < dt / CLI_LEV_T * (k === 'worship' ? 1.4 : k === 'rebel' ? .7 : 1)) cliLevy(c); }
+}
+// OCC-06: how the occupation ends, one of four ways, whichever comes first (W.occ.fin = { asim, zoo, ark, out, y, t1, by, ship,
+// halv, fallen: { l, r } }). Each replaces the Reservation ending (or ends a world still free of one):
+// - Liberation: every colony burns (smuggled tech, OCC_LIB_TECH, lets Rebels burn a tower to the ground without a cache); the
+//   walls fall and the scarred land heals over OCC_HEAL_T sim s.
+// - Assimilation: Collaborators and mixed towns, and the levies, slowly make humans and Hevari one (fin.asim); every people is
+//   folded into one new people, the Halveri, and the walls come down.
+// - The Zoo: the reservation stays quiet long enough (fin.zoo; Rebels and Watchers hold it back); a glass dome closes over it, Hevari
+//   visitors come to watch, and the levies stop.
+// - Exodus: Watchers who know the Hevari well (kn ≥ 2) build a hidden ark (fin.ark; faster with smuggled tech and a cache, set back
+//   if a patrol finds the yard); it escapes to the farthest free star and, when it arrives, refounds humanity there.
+const OCC_ENDS = ['liberation', 'assimilation', 'zoo', 'exodus'], OCC_ASIM_T = 420, OCC_ZOO_T = 480, OCC_ARK_T = 900, OCC_ARK_DUR = 80, OCC_LIB_TECH = 8, OCC_HEAL_T = 120, OCC_ARK_FIND = .0025;
+const HALV = { name: 'Halveri', color: '#b79be0' }, ARK_NAME = 'Last Light', ARK_COL = '#e8c37a';
+const occFin = () => (W.occ && W.occ.fin) || null;
+const occOut = () => { const f = occFin(); return f && f.out || null; };
+const occEndOK = () => !W.fates.ended || W.fates.ended === 'occupation';
+const occFloor = c => occCacheOf(c) || ((W.occ && W.occ.tech) || 0) >= OCC_LIB_TECH ? 0 : OCC_FLOOR;
+const occArkers = () => alive().filter(c => !c.machine && occStOf(c) === 'study' && occKn(c) >= 2);
+function occShares() { const cs = alive().filter(c => !c.machine), n = cs.length || 1, S = W.occ; return { n: cs.length, w: cs.filter(c => occStOf(c) === 'worship').length / n, r: cs.filter(c => occStOf(c) === 'rebel').length / n, s: cs.filter(c => occStOf(c) === 'study').length / n, mix: cs.filter(c => ((S.mix || {})[c.id] || 0) >= 3).length / n }; }
+// how fast each road runs now, per sim second (0 when it cannot move)
+function occRates() {
+  const S = W.occ, q = occShares(), live = occLive();
+  const asim = live ? Math.max(-.6, q.w * 1.4 + q.mix * .8 + (S.cli ? .15 : 0) - q.r * 1.2) / OCC_ASIM_T : 0;
+  const zoo = S.res && live ? Math.max(0, 1 - 2 * q.r - .6 * q.s) * (q.n ? 1 : 0) / OCC_ZOO_T : 0;
+  const b = occArkers(), ark = live && b.length ? (1 + Math.min(1, (S.tech || 0) / 10)) * (b.some(c => occCacheOf(c)) ? OCC_CACHE_K : 1) * Math.min(1.5, .75 + .25 * b.length) / OCC_ARK_T : 0;
+  return { asim, zoo, ark };
+}
+function occEndTick(dt) {
+  const S = W.occ; if (!S) return; const F = S.fin || (S.fin = { asim: 0, zoo: 0, ark: 0 });
+  if (F.out === 'liberation' && W.simTime - F.t1 < OCC_HEAL_T && W.nat) { const N = W.nat, k = Math.min(1, .03 * dt); for (let i = 0; i < NCELL; i++) { if (V.seaCell[i]) continue; N.f[i] += (Math.max(N.f[i], V.cap[i]) - N.f[i]) * k; N.w[i] += (1 - N.w[i]) * k * .6; N.s[i] += (Math.max(N.s[i], .7) - N.s[i]) * k * .5; } }
+  if (F.out || !occEndOK()) return;
+  // Liberation: the last colony has burnt, and the resistance did it
+  if (S.towers.length && S.towers.every(t => t.state === 'empty') && (S.burnt || 0) > 0) { occEnd('liberation'); return; }
+  if (!occLive()) return;
+  const r = occRates(); F.asim = clamp(F.asim + r.asim * dt, 0, 1); F.zoo = clamp(F.zoo + r.zoo * dt, 0, 1);
+  if (F.ship == null) {
+    F.ark = clamp(F.ark + r.ark * dt, 0, 1);
+    if (F.ark > .05 && F.ark < 1 && Math.random() < dt * OCC_ARK_FIND && !occArkers().some(c => occKn(c) >= 3)) { F.ark *= .5; const c = civById(F.by) || occArkers()[0]; log(c ? fillT('Hevari patrols find the hidden shipyard of {civ} and burn half the ark on its slipway. The Watchers start again, deeper underground.', names(c)) : 'Hevari patrols find a hidden shipyard and burn half the ark on its slipway.', 'fate'); }
+    if (r.ark > 0 && F.by == null && F.ark > .02) { const c = occArkers()[0]; F.by = c.id; log(fillT('Watchers of {civ}, who know the Hevari craft better than anyone, begin to build a ship of their own in a cavern under the hills: an ark.', names(c)), 'fate'); }
+    if (F.ark >= 1) { occArkLaunch(); return; }
+  }
+  if (F.asim >= 1) occEnd('assimilation'); else if (F.zoo >= 1) occEnd('zoo');
+}
+function occArkLaunch() {
+  const S = W.occ, F = S.fin, b = civById(F.by) || occArkers()[0] || alive().find(c => !c.machine); if (!b) return null;
+  const taken = starsTaken(); let si = -1, bd = -1; for (let i = 0; i < XSTARS.length; i++) if (!taken.has(i) && XSTARS[i][1] > bd) { bd = XSTARS[i][1]; si = i; } if (si < 0) si = 9;
+  const sh = launchShip(b.id, si, null, 0); sh.dur = OCC_ARK_DUR; sh.ark = 1; sh.name = ARK_NAME; sh.crew = sh.crew0 = Math.max(2e4, Math.round(b.pop * .05)); F.ship = sh.id; F.ark = 1; F.by = b.id;
+  log(fillT(`<b>The ark ${esc(ARK_NAME)} rises from under the hills of {civ}</b> and slips past the Hevari picket in the dark. On board, ${fmtPop(sh.crew)} people and the seeds, songs and books of every people on Earth, bound for ${esc(XSTARS[si][0])}, as far as a ship can go.`, names(b)), 'fate', sh.id);
+  banner('The ark escapes', `${ARK_NAME} · bound for ${XSTARS[si][0]}`, ARK_COL); return sh;
+}
+// the ending itself: what changes on the world, then the epilogue (only while the Reservation, or nothing, has ended the story)
+function occEnd(eid) {
+  const S = W.occ; if (!S || !OCC_ENDS.includes(eid) || !occEndOK()) return false; const F = S.fin || (S.fin = { asim: 0, zoo: 0, ark: 0 });
+  F.out = eid; F.y = Math.round(W.year); F.t1 = W.simTime; const R = S.res;
+  if (eid === 'liberation') {
+    if (R) { F.fallen = { l: R.l, r: R.r }; delete S.res; }
+    for (const c of alive()) { c.stability = Math.min(100, c.stability + 25); c._.sig = null; }
+    log('The last Hevari colony falls. ' + (R ? 'The reservation walls are pulled down with bare hands, and ' : '') + 'the peoples walk out onto land that has been strange for centuries. Already the old forests are coming back.', 'fate');
+  } else if (eid === 'assimilation') {
+    const cs = alive().filter(c => !c.machine).sort((a, b) => b.pop - a.pop), h = cs[0];
+    if (h) {
+      const old = cs.map(c => c.name), l = R ? R.l + 4 : Math.min(...cs.map(c => c.l)), r = R ? R.r - 4 : Math.max(...cs.map(c => c.r));
+      for (const c of cs.slice(1)) { h.pop += c.pop; c.alive = false; c.fell = Math.round(W.year); c.fellTo = HALV.name; }
+      h.oldName = h.name; h.name = HALV.name; h.color = HALV.color; h.stability = Math.max(h.stability, 70);
+      if (R) { h.x = Math.round((l + r) / 2); h.l = l; h.r = r; h._.tl = l; h._.tr = r; F.fallen = { l: R.l, r: R.r }; delete S.res; }
+      h._.sig = null; F.halv = h.id; S.st = { [h.id]: 'worship' }; S.mix = { [h.id]: 3 };
+      log(`The ${old.map(esc).join(', the ')} are gone, and so, in a way, are the Hevari: their children are one people now, the <b>${HALV.name}</b>, who speak both tongues and pray to the three suns${R ? '. The walls no longer keep anyone in, and they are taken down' : ''}.`, 'fate');
+      buildCivCards(true);
+    }
+  } else if (eid === 'zoo') log('The Hevari stop taking levies. They raise a dome of glass over the reservation and come in quiet craft to watch the last humans live as humans always lived. Humanity has become an exhibit, protected forever.', 'fate');
+  else if (eid === 'exodus') { const st = (W.stars || []).find(x => x.sid === F.ship); log(`Far from the occupied Earth, the people of the ark ${esc(ARK_NAME)} step out onto ${st ? esc(st.world) : 'a new world'}. Humanity is free again, at the edge of the known stars.`, 'fate'); }
+  return reachEnding(eid);
+}
+function occStory() {
+  const S = W.occ, F = occFin(); if (!S || !F) return '';
+  const yrs = fmtSpan(Math.max(1, F.y - S.y0)), lev = S.cli && S.cli.n ? ` ${fmtPop(S.cli.n)} people had been sent off-world as levies.` : '';
+  if (F.out === 'liberation') return `The occupation lasted ${yrs}. ${S.burnt || 0} ${(S.burnt || 0) === 1 ? 'colony was' : 'colonies were'} burnt to the ground.${lev}`;
+  if (F.out === 'assimilation') { const h = civById(F.halv); return `After ${yrs} under the Hevari, ${h ? fmtPop(h.pop) + ' Halveri' : 'the Halveri'} live among the spires.${lev}`; }
+  if (F.out === 'zoo') return `Humanity lived ${yrs} under the Hevari before the dome closed.${lev}`;
+  if (F.out === 'exodus') { const st = (W.stars || []).find(x => x.sid === F.ship); return `The ark left after ${fmtSpan(Math.max(1, Math.round(W.year) - S.y0))} of occupation${st ? ' and settled ' + st.world + ', around ' + XSTARS[st.star][0] : ''}. Earth is still held by the Hevari.${lev}`; }
+  return '';
+}
+function occRows(row) {
+  const S = W.occ, F = occFin(); if (!S || !F || !F.out) return '';
+  return row('Under the Hevari', `from ${fmtYear(S.y0)} to ${fmtYear(F.y)}`) + row('Colonies burnt', String(S.burnt || 0)) + (S.cli && S.cli.nl ? row('Levies', `${fmtPop(S.cli.n)} sent off-world in ${S.cli.nl} ${S.cli.nl === 1 ? 'levy' : 'levies'}`) : '') + (F.ship != null ? row('The ark', `${ARK_NAME}${(W.stars || []).some(x => x.sid === F.ship) ? ', arrived' : ', still on its way'}`) : '');
+}
+function sanFin(d) {
+  if (!d || typeof d !== 'object') return null; const n = (v, a, b, def = 0) => Number.isFinite(+v) ? clamp(+v, a, b) : def;
+  const o = { asim: n(d.asim, 0, 1), zoo: n(d.zoo, 0, 1), ark: n(d.ark, 0, 1) };
+  if (OCC_ENDS.includes(d.out)) { o.out = d.out; o.y = n(d.y, -60000, 1e6) | 0; o.t1 = n(d.t1, -1e9, 1e12); }
+  for (const k of ['by', 'ship', 'halv']) if (d[k] != null && Number.isFinite(+d[k])) o[k] = n(d[k], 0, 1e9) | 0;
+  if (d.fallen && Number.isFinite(+d.fallen.l) && Number.isFinite(+d.fallen.r)) { const l = n(d.fallen.l, 0, WORLD_W) | 0; o.fallen = { l, r: n(d.fallen.r, l, WORLD_W) | 0 }; }
+  return Object.fromEntries([...Object.keys(d).filter(k => k in o), ...Object.keys(o).filter(k => !(k in d))].map(k => [k, o[k]]));
 }
 function sanCli(d) {
   if (!d || typeof d !== 'object') return null; const n = (v, a, b, def = 0) => Number.isFinite(+v) ? clamp(+v, a, b) : def;
@@ -2577,7 +2674,7 @@ function sanOcc(d) {
   const res = sanRes(d.res); if (!towers.length && !res) return null;
   const o = { t0: n(d.t0, -1e9, 1e12), y0: n(d.y0, -60000, 1e6) | 0, src: d.src === 'event' ? 'event' : 'tb', towers, said: n(d.said, 0, 31) | 0 };
   if (res) o.res = res;
-  { const v = sanCli(d.cli); if (v) o.cli = v; }
+  { const v = sanCli(d.cli); if (v) o.cli = v; } { const v = sanFin(d.fin); if (v) o.fin = v; }
   const idMap = (m, f) => m && typeof m === 'object' ? Object.fromEntries(Object.entries(m).filter(([k]) => /^\d+$/.test(k)).slice(0, 60).map(([k, v]) => [k, f(v)]).filter(([, v]) => v != null)) : null;
   { const v = idMap(d.st, x => OCC_ST[x] ? x : null); if (v) o.st = v; } { const v = idMap(d.kn, x => Number.isFinite(+x) ? clamp(+x, 0, 9) : null); if (v) o.kn = v; } { const v = idMap(d.mix, x => Number.isFinite(+x) ? clamp(+x, 0, 3) | 0 : null); if (v) o.mix = v; }
   for (const f of ['tech', 'burnt', 'sab', 'found', 'betray']) if (d[f] != null && Number.isFinite(+d[f])) o[f] = clamp(+d[f], 0, 1e5);
@@ -2606,6 +2703,10 @@ const ENDINGS = {
   geo: { name: 'Snowball Earth', kind: 'doom', scene: 'grayscale(.4) brightness(1.25) hue-rotate(170deg) saturate(.4)', text: 'The veil in the sky works too well. The ice spreads from the poles to the equator, and the world freezes white. Only a few survive in the warm vents and deep shelters.' },
   contact: { name: 'Among the Stars', kind: 'goal', scene: 'brightness(1.1) saturate(1.15) hue-rotate(-12deg)', text: 'Humanity answers the greeting and is welcomed into a community of minds older than its own sun. For the first time, its peoples are not alone.' },
   immortal: { name: 'The Ageless Empire', kind: 'end', scene: 'sepia(.45) saturate(.8)', text: 'No one dies any more, and no one new is needed. The ageless rule a world that has stopped changing, polished and perfect and still.' },
+  liberation: { name: 'Liberation', kind: 'goal', scene: 'saturate(1.2) brightness(1.06) hue-rotate(-6deg)', text: 'Rebels with smuggled Hevari weapons burn the colonies one by one, until the last spire falls. The walls come down, the strange ground dies back, and the scarred land begins to heal. Humanity owns its world again.' },
+  assimilation: { name: 'Assimilation', kind: 'end', scene: 'hue-rotate(-28deg) saturate(.85) brightness(.95) contrast(1.05)', text: 'Generation by generation, humans and Hevari grow together, until no one can tell where one ends and the other begins. Their children are one new people, at home on two worlds and loyal to three suns.' },
+  zoo: { name: 'The Zoo', kind: 'end', scene: 'sepia(.35) hue-rotate(-30deg) saturate(.75) brightness(.92) blur(.3px)', text: 'The Hevari decide that humanity is worth keeping exactly as it is. Under a dome of glass the last humans farm, marry and tell stories, watched by quiet visitors from the sky. Nothing threatens them, and nothing will ever change.' },
+  exodus: { name: 'Exodus', kind: 'goal', scene: 'brightness(.9) saturate(.9) hue-rotate(10deg)', text: 'A hidden ark, built in a cavern under the Watchers\u2019 hills, slips past the Hevari picket and crosses the dark to the farthest star. There the last free humans begin again, carrying the songs of every people on Earth.' },
   occupation: { name: 'The Reservation', kind: 'end', scene: 'sepia(.5) hue-rotate(-20deg) saturate(.7) brightness(.85)', text: 'The Hevari fleet fills the sky. Humanity is gathered onto a single continent, fed and watched and forbidden the stars. In the reservation, the old stories are still told at night.' },
   nuclearwinter: { name: 'The Long Winter', kind: 'doom', scene: 'grayscale(.7) brightness(.55) contrast(1.1)', text: 'The soot never seems to leave the sky. Harvest after harvest fails in the cold and the dark, and the great cities fall silent. Only those who dug deep enough live to see the Sun again.' },
   plague: { name: 'The Empty Cities', kind: 'doom', scene: 'grayscale(.55) sepia(.3) brightness(.72)', text: 'The virus outruns every cure. Within a few years the great cities stand empty with their lights still burning, and the few survivors scatter into the countryside to begin again.' },
@@ -2619,7 +2720,7 @@ const ENDINGS = {
 };
 const ENDKIND = { doom: 'The world falls', end: 'History changes for good', goal: 'Humanity arrives' };
 function reachEnding(eid, c) {
-  const F = W.fates, E = ENDINGS[eid]; if (!E || F.ended) return false;
+  const F = W.fates, E = ENDINGS[eid]; if (!E || (F.ended && !(F.ended === 'occupation' && OCC_ENDS.includes(eid)))) return false;
   // WE-03: during the voyage only a disaster can end the world before the Long Voyage does
   if (W.voy && !W.voy.done && !['wandering', 'arrival', 'lost'].includes(eid) && E.kind !== 'doom') return false;
   F.ended = eid; F.endY = Math.round(W.year); F.riseAt = E.kind === 'doom' ? W.simTime + RISE_WAIT : null;
@@ -2643,8 +2744,8 @@ function showEpilogue() {
   const cs = alive(), fut = F.hist.map(e => FATES[e.id].name), top = Math.max(0, ...W.civs.map(c => Math.max(c.era, ...Object.keys(c.reached).map(Number))));
   const row = (a, b) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`;
   const canRise = E.kind === 'doom' && cs.length;
-  openModal(`<div class="epi-in"><p class="kind">${esc(ENDKIND[E.kind])} · ${esc(fmtYear(F.endY))}${F.cycle > 1 ? ' · ' + esc(ORD[Math.min(7, F.cycle)] || F.cycle + 'th') + ' cycle' : ''}</p><h3 id="dlgTitle">${esc(E.name)}</h3><p class="story">${esc(E.text)}</p>
-    <dl>${row('Furthest age', ERAS[top].name)}${row('Peoples', `${W.civs.length} in all, ${cs.length} still living`)}${row('Wars fought', String(W.warCount || 0))}${row('Futures', fut.length ? fut.join(', ') : 'none')}${row('Survivors', cs.length ? cs.map(c => `${c.name} (${ERAS[c.era].name})`).join(', ') : 'none')}${F.arks ? row('Escaped', `${F.arks} ship${F.arks > 1 ? 's' : ''} fled before the end`) : ''}${(W.ruins || []).length ? row('Ruins', `${W.ruins.length} left standing`) : ''}${keepersLine() ? row('Kept safe', keepersLine()) : ''}${F.ended === 'agi' && W.care ? careRows(row) : ''}${F.ended === 'dominion' && W.mw ? mwRows(row) : ''}${F.ended === 'grey' && W.grey ? greyRows(row) : ''}${F.ended === 'garden' ? gardenRows(row) : ''}${alive().some(c => c.merged) ? row('Merged with their machines', alive().filter(c => c.merged).map(c => c.name).join(', ')) : ''}</dl>${F.ended === 'agi' && W.care ? `<p class="story">${esc(careStory())}</p>` : ''}${F.ended === 'garden' && W.gdn && W.gdn.end ? `<p class="story">${esc(gardenStory())}</p>` : ''}${canRise ? '<p class="story" style="opacity:.72">Keep watching, and the survivors will begin again on their own.</p>' : ''}
+  openModal(`<div class="epi-in"><p class="kind">${esc(ENDKIND[E.kind])} · ${esc(fmtYear(F.endY))}${F.cycle > 1 ? ' · ' + esc(ORD[Math.min(7, F.cycle)] || F.cycle + 'th') + ' cycle' : ''}</p><h3 id="dlgTitle">${esc(E.name)}</h3><p class="story">${esc(E.text)}${OCC_ENDS.includes(F.ended) && occStory() ? ' ' + esc(occStory()) : ''}</p>
+    <dl>${row('Furthest age', ERAS[top].name)}${row('Peoples', `${W.civs.length} in all, ${cs.length} still living`)}${row('Wars fought', String(W.warCount || 0))}${row('Futures', fut.length ? fut.join(', ') : 'none')}${row('Survivors', cs.length ? cs.map(c => `${c.name} (${ERAS[c.era].name})`).join(', ') : 'none')}${F.arks ? row('Escaped', `${F.arks} ship${F.arks > 1 ? 's' : ''} fled before the end`) : ''}${(W.ruins || []).length ? row('Ruins', `${W.ruins.length} left standing`) : ''}${keepersLine() ? row('Kept safe', keepersLine()) : ''}${F.ended === 'agi' && W.care ? careRows(row) : ''}${F.ended === 'dominion' && W.mw ? mwRows(row) : ''}${F.ended === 'grey' && W.grey ? greyRows(row) : ''}${OCC_ENDS.includes(F.ended) ? occRows(row) : ''}${F.ended === 'garden' ? gardenRows(row) : ''}${alive().some(c => c.merged) ? row('Merged with their machines', alive().filter(c => c.merged).map(c => c.name).join(', ')) : ''}</dl>${F.ended === 'agi' && W.care ? `<p class="story">${esc(careStory())}</p>` : ''}${F.ended === 'garden' && W.gdn && W.gdn.end ? `<p class="story">${esc(gardenStory())}</p>` : ''}${canRise ? '<p class="story" style="opacity:.72">Keep watching, and the survivors will begin again on their own.</p>' : ''}
     <div class="row"><button class="btn" type="button" data-close>Keep watching</button>${canRise ? '<button class="btn primary" type="button" id="epiRise" autofocus>Begin again from the ruins</button>' : ''}<button class="btn${canRise ? '' : ' primary'}" type="button" id="epiNew"${canRise ? '' : ' autofocus'}>New world</button></div></div>`);
   const dlg = $('#dialog'); dlg.classList.add('epi'); dlg.classList.toggle('doom', E.kind === 'doom'); dlg.classList.toggle('goal', E.kind === 'goal');
   const clean = () => { if (!dlg.classList.contains('epi')) return; dlg.classList.remove('epi', 'doom', 'goal'); if (UI.paused) togglePause(); };
@@ -4604,6 +4705,32 @@ function drawRes(x0, x1) {
     pk(x - 14, y - 6, x + 14, y + 5, 0, 'respatrol', { name: 'Hevari patrol craft' });
   }
 }
+// OCC-06: the endings on the strip. Liberation and Assimilation leave the broken stumps of the walls; the Zoo closes a glass dome
+// over the reservation with Hevari visitor gondolas above it; the Watchers' hidden ark yard glows in a hillside while it is built.
+function drawOccEnd(x0, x1) {
+  const S = W.occ, F = S && S.fin; if (!F) return; const o = g, VI = '165,147,242';
+  if (F.fallen) for (const e of [F.fallen.l, F.fallen.r]) { if (e < x0 - 60 || e > x1 + 60) continue; const y = gy(e);
+    o.fillStyle = '#a9a3b8'; o.beginPath(); o.moveTo(e - 9, y + 1); o.lineTo(e - 8, y - 22); o.lineTo(e - 3, y - 15); o.lineTo(e + 1, y - 28); o.lineTo(e + 5, y - 18); o.lineTo(e + 9, y - 12); o.lineTo(e + 10, y + 1); o.closePath(); o.fill();
+    o.fillStyle = '#7d768f'; for (const [dx, w, h] of [[-20, 7, 4], [15, 9, 5], [24, 5, 3]]) o.fillRect(e + dx, gy(e + dx) - h, w, h);
+    pk(e - 12, y - 30, e + 30, y + 2, 0, 'resfallen', { name: 'Fallen reservation wall' }); }
+  if (F.out === 'zoo' && S.res) { const R = S.res, a = Math.max(R.l, x0 - 400), b = Math.min(R.r, x1 + 400);
+    if (a < b) { const cx = (R.l + R.r) / 2, hw = (R.r - R.l) / 2, H = Math.min(420, 90 + hw * .35), base = Math.max(gy(R.l), gy(R.r));
+      o.save(); o.beginPath(); o.ellipse(cx, base, hw, H, 0, Math.PI, 0); o.fillStyle = `rgba(200,214,236,${(.1 + .04 * V.N).toFixed(3)})`; o.fill();
+      o.strokeStyle = 'rgba(224,234,250,.8)'; o.lineWidth = 2; o.stroke();
+      o.strokeStyle = 'rgba(214,226,244,.28)'; o.lineWidth = 1; for (let k = 1; k < 6; k++) { o.beginPath(); o.ellipse(cx, base, hw * k / 6, H, 0, Math.PI, 0); o.stroke(); }
+      o.strokeStyle = 'rgba(255,255,255,.35)'; o.lineWidth = 3; o.beginPath(); o.ellipse(cx, base, hw * .9, H * .92, 0, Math.PI * 1.15, Math.PI * 1.3); o.stroke(); o.restore();
+      pk(cx - 60, base - H - 6, cx + 60, base - H + 30, 2, 'zoodome', { name: 'The Hevari dome' });
+      for (let i = 0; i < 3; i++) { const x = cx + hw * .45 * Math.sin(V.t * (.03 + .01 * i) + i * 2.1), y = base - H * (.55 + .12 * i) + Math.sin(V.t * .7 + i) * 3; if (x < x0 - 40 || x > x1 + 40) continue;
+        o.fillStyle = '#cfc8e2'; o.beginPath(); o.ellipse(x, y, 16, 6, 0, 0, 6.2832); o.fill(); o.fillStyle = `rgba(${VI},.9)`; for (let k = -2; k <= 2; k++) o.fillRect(x + k * 5 - 1.5, y - 1, 3, 2);
+        o.fillStyle = `rgba(${VI},${(.05 + .07 * V.N).toFixed(3)})`; o.beginPath(); o.moveTo(x - 4, y + 5); o.lineTo(x - 18, y + 40); o.lineTo(x + 18, y + 40); o.lineTo(x + 4, y + 5); o.fill(); GL.push({ x, y, r: 12, c: VI, a: '.45' });
+        pk(x - 17, y - 7, x + 17, y + 7, 0, 'zoovisit', { name: 'Hevari visitors' }); } } }
+  if (F.by != null && F.ship == null && F.ark > 0 && !F.out) { const c = civById(F.by); if (c && c.alive && c.x > x0 - 200 && c.x < x1 + 200) { const sx = clamp(c.x - 90, c.l + 14, c.r - 14), sy = gy(sx);
+    o.fillStyle = '#4a4038'; o.beginPath(); o.moveTo(sx - 30, sy + 1); o.quadraticCurveTo(sx, sy - 34, sx + 30, sy + 1); o.closePath(); o.fill();
+    o.fillStyle = '#17130f'; o.beginPath(); o.arc(sx, sy, 11, Math.PI, 0); o.fill();
+    const h = 4 + 18 * F.ark; o.fillStyle = '#d8c39a'; o.beginPath(); o.moveTo(sx, sy - h); o.lineTo(sx + 3, sy - 2); o.lineTo(sx - 3, sy - 2); o.closePath(); o.fill();
+    GL.push({ x: sx, y: sy - 4, r: 14, c: '232,195,122', a: (.3 + .3 * V.N).toFixed(3) });
+    pk(sx - 30, sy - 30, sx + 30, sy + 2, 0, 'occark', { name: `${c.name} · the hidden ark`, c }); } }
+}
 // OCC-04: what each stance looks like beside its capital: mixed Hevari-human spires for Collaborators, a red banner with a broken
 // glyph for Rebels, a cart glowing with stolen tech for Smugglers, a hidden sky-lens on a hill for Watchers
 function drawOccSt(x0, x1) {
@@ -4695,7 +4822,7 @@ function drawWorld(o, x0, x1) {
     const a = SMOG[c.era] * clamp(W.pollution / 70, 0, 1) * (policyOf(c) === 'exploit' ? 1.25 : policyOf(c) === 'protect' ? .6 : 1);
     if (a > .02) { const gy0 = gy(c.x), gr = o.createLinearGradient(0, gy0 - 260, 0, gy0 + 10); gr.addColorStop(0, 'rgba(122,104,78,0)'); gr.addColorStop(.6, `rgba(122,104,78,${(a * .3).toFixed(3)})`); gr.addColorStop(1, `rgba(110,96,72,${(a * .5).toFixed(3)})`); o.fillStyle = gr; o.fillRect(c.l, gy0 - 260, c.r - c.l, 270); }
   }
-  drawOcc(x0, x1); drawRes(x0, x1); drawOccSt(x0, x1);
+  drawOcc(x0, x1); drawRes(x0, x1); drawOccSt(x0, x1); drawOccEnd(x0, x1);
   drawEngines(x0, x1, sea);
   drawBirds(x0, x1);
   for (const w of W.wars) drawWar(w, x0, x1);
@@ -6115,7 +6242,7 @@ function sanitizeWorld(d) {
   w.dyson = { by: {}, total: 0, mark: 0 }; if (d.dyson && typeof d.dyson === 'object') { for (const [k, v] of Object.entries(d.dyson.by || {})) if (/^\d+$/.test(k)) w.dyson.by[k] = n(v, 0, SWARM_FULL); w.dyson.total = n(d.dyson.total, 0, SWARM_FULL); w.dyson.mark = n(d.dyson.mark, 0, 4) | 0; }
   w.megas = (Array.isArray(d.megas) ? d.megas : []).filter(m => m && m.type === 'cylinder').slice(0, 40).map(m => ({ type: 'cylinder', civ: n(m.civ, 0, 1e9) | 0, a: n(m.a, 0, 7) }));
   w.colonies = (Array.isArray(d.colonies) ? d.colonies : []).filter(k => k && BODY[k.body]).slice(0, 8).map(k => ({ id: n(k.id, 0, 1e9) | 0, name: String(k.name || 'Colony').slice(0, 20), color: /^#[0-9a-f]{6}$/i.test(k.color) ? k.color : '#b8c4ff', trait: TRAITS[k.trait] ? k.trait : 'Curious', body: k.body, base: String(k.base || '').slice(0, 24), pop: n(k.pop, 0, 1e10), parent: n(k.parent, 0, 1e9) | 0, free: !!k.free, tension: n(k.tension, 0, 1), war: k.war && typeof k.war === 'object' ? { t: n(k.war.t, 0, 1e4), len: n(k.war.len, 1, 1e4, 60) } : null, era: n(k.era, 0, MAXERA) | 0, tech: n(k.tech, 0, 100), born: n(k.born, -60000, 1e6) | 0 }));
-  w.ships = (Array.isArray(d.ships) ? d.ships : []).filter(x => x && XSTARS[x.star]).slice(0, 40).map(x => ({ id: n(x.id, 0, 1e9) | 0, civ: n(x.civ, 0, 1e9) | 0, star: n(x.star, 0, XSTARS.length - 1) | 0, name: String(x.name || 'Ship').slice(0, 24), t0: n(x.t0, -1e9, 1e12), dur: n(x.dur, 10, 1e5, 200), crew: n(x.crew, 0, 1e9), y0: n(x.y0, -60000, 1e6) | 0, told: n(x.told, 0, 3) | 0, forgot: !!x.forgot, crew0: n(x.crew0, 1, 1e9, 1e5), log: sanVlog(x.log, n(x.y0, -60000, 1e6) | 0), ...sanFrom(x), ...(x.hev ? { hev: 1 } : {}), ...(x.hev || x.freed ? { lev: x.lev === 's' ? 's' : 'w' } : {}), ...(x.freed ? { freed: 1 } : {}) }));
+  w.ships = (Array.isArray(d.ships) ? d.ships : []).filter(x => x && XSTARS[x.star]).slice(0, 40).map(x => ({ id: n(x.id, 0, 1e9) | 0, civ: n(x.civ, 0, 1e9) | 0, star: n(x.star, 0, XSTARS.length - 1) | 0, name: String(x.name || 'Ship').slice(0, 24), t0: n(x.t0, -1e9, 1e12), dur: n(x.dur, 10, 1e5, 200), crew: n(x.crew, 0, 1e9), y0: n(x.y0, -60000, 1e6) | 0, told: n(x.told, 0, 3) | 0, forgot: !!x.forgot, crew0: n(x.crew0, 1, 1e9, 1e5), log: sanVlog(x.log, n(x.y0, -60000, 1e6) | 0), ...sanFrom(x), ...(x.hev ? { hev: 1 } : {}), ...(x.hev || x.freed ? { lev: x.lev === 's' ? 's' : 'w' } : {}), ...(x.freed ? { freed: 1 } : {}), ...(x.ark ? { ark: 1 } : {}) }));
   w.lost = (Array.isArray(d.lost) ? d.lost : []).filter(x => x && XSTARS[x.star]).slice(-LOST_MAX).map(x => ({ id: n(x.id, 0, 1e9) | 0, star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, f: n(x.f, 0, 1), t: n(x.t, -1e9, 1e12), name: String(x.name || 'Ship').slice(0, 24), log: sanVlog(x.log, null), ...sanFrom(x, 1), ...(x.hev ? { hev: 1 } : {}) }));
   w.eng = d.eng && typeof d.eng === 'object' ? { by: Object.fromEntries(Object.entries(d.eng.by && typeof d.eng.by === 'object' ? d.eng.by : {}).filter(([k, v]) => /^\d+$/.test(k) && Number.isFinite(+v)).slice(0, 60).map(([k, v]) => [k, clamp(+v, 0, 1)])), said: n(d.eng.said, 0, 15) | 0, stall: !!d.eng.stall, done: !!d.eng.done } : null;
   { const A0 = d.asc && typeof d.asc === 'object' ? d.asc : null, nm = (o, a, b) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^\d+$/.test(k) && Number.isFinite(+v)).slice(0, 60).map(([k, v]) => [k, clamp(+v, a, b)]));
@@ -6125,7 +6252,7 @@ function sanitizeWorld(d) {
   w.sil = sanSil(d.sil);
   w.voy = d.voy && typeof d.voy === 'object' && Number.isFinite(+d.voy.t0) ? { t0: n(d.voy.t0, -1e9, 1e12), y0: n(d.voy.y0, -60000, 1e6) | 0, said: n(d.voy.said, 0, 511) | 0, done: !!d.voy.done, out: ['arrive', 'lost'].includes(d.voy.out) ? d.voy.out : null, dest: n(d.voy.dest, 0, NEWSUN.length - 1) | 0, t1: d.voy.t1 != null && Number.isFinite(+d.voy.t1) ? n(d.voy.t1, -1e9, 1e12) : null, jup: d.voy.jup && typeof d.voy.jup === 'object' ? { wars: n(d.voy.jup.wars, 0, 99) | 0, out: ['clear', 'scarred'].includes(d.voy.jup.out) ? d.voy.jup.out : null } : null } : null;
   w.sun = d.sun && typeof d.sun === 'object' ? { k: n(d.sun.k, 0, 1), said: n(d.sun.said, 0, 15) | 0 } : { k: 0, said: 0 };
-  w.stars = (Array.isArray(d.stars) ? d.stars : []).filter(x => x && XSTARS[x.star]).slice(0, 60).map(x => ({ star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, name: String(x.name || 'Ship').slice(0, 24), pop: n(x.pop, 0, 1e10), t0: n(x.t0, -60000, 1e6) | 0, forgot: !!x.forgot, log: sanVlog(x.log, null), sid: x.sid != null && Number.isFinite(+x.sid) ? n(x.sid, 0, 1e9) | 0 : null, world: typeof x.world === 'string' && x.world ? String(x.world).slice(0, 28) : WORLDN[(n(x.star, 0, 99) | 0) * 7 % WORLDN.length], ...sanFrom(x), ...(x.hev ? { hev: 1 } : {}), ...(x.freed ? { freed: 1 } : {}) }));
+  w.stars = (Array.isArray(d.stars) ? d.stars : []).filter(x => x && XSTARS[x.star]).slice(0, 60).map(x => ({ star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, name: String(x.name || 'Ship').slice(0, 24), pop: n(x.pop, 0, 1e10), t0: n(x.t0, -60000, 1e6) | 0, forgot: !!x.forgot, log: sanVlog(x.log, null), sid: x.sid != null && Number.isFinite(+x.sid) ? n(x.sid, 0, 1e9) | 0 : null, world: typeof x.world === 'string' && x.world ? String(x.world).slice(0, 28) : WORLDN[(n(x.star, 0, 99) | 0) * 7 % WORLDN.length], ...sanFrom(x), ...(x.hev ? { hev: 1 } : {}), ...(x.freed ? { freed: 1 } : {}), ...(x.ark ? { ark: 1 } : {}) }));
   w.bases = (Array.isArray(d.bases) ? d.bases : []).filter(b => b && BODY[b.body]).slice(0, 64).map(b => ({ id: n(b.id, 0, 1e9) | 0, civ: n(b.civ, 0, 1e9) | 0, body: b.body, name: String(b.name || 'Base').slice(0, 24), pop: n(b.pop, 0, 1e9), t0: n(b.t0, -60000, 1e6) | 0 })); w.debris = n(d.debris, 0, 1); w.kessler = d.kessler == null ? null : n(d.kessler, -1e9, 1e12); w.warCount = n(d.warCount, 0, 1e6) | 0; w.lastWarT = n(d.lastWarT, -1e9, 1e12); w.nukeT = d.nukeT == null ? null : n(d.nukeT, -1e9, 1e12);
   w.sig = d.sig && typeof d.sig === 'object' ? { t: n(d.sig.t, -1e9, 1e12), era: n(d.sig.era, 0, MAXERA) | 0 } : null;
   w.ruins = (Array.isArray(d.ruins) ? d.ruins : []).filter(r => r && RUIN_NAME[r.k]).slice(-48).map(r => ({ x: n(r.x, 0, WORLD_W) | 0, w: n(r.w, 10, 600, 40) | 0, h: n(r.h, 4, 220, 30) | 0, era: n(r.era, 0, MAXERA) | 0, k: r.k, t0: n(r.t0, -1e9, 1e12), by: String(r.by || '').slice(0, 20) }));
@@ -6270,7 +6397,7 @@ function orbitTipBody(q) {
   if (q.kind === 'starcol') { const st = q.d; return [esc(XSTARS[st.star][0]) + (c ? ` · <span style="color:${c.color}">${esc(c.name)}</span>` : ''), `<span>${esc(I[1])}</span>` + row('Distance', starLy(st.star)) + row('Founded by', 'the crew of the ' + st.name + (st.from != null ? ', sent from ' + (st.fromW || XSTARS[st.from][0]) : c ? ', sent by the ' + c.name : '')) + row('Settled', fmtYear(st.t0)) + row('People', fmtPop(st.pop)) + (st.world ? row('World', st.world + ' (left click to see it)') : '')]; }
   if (q.kind === 'voyage') { const sh = q.d, f = clamp((W.simTime - sh.t0) / sh.dur, 0, 1), col = sh.hev ? CLI_COL : c ? c.color : '#c9a27c', c0 = sh.crew0 || 1e5;
     const lg = (sh.log && sh.log.length ? sh.log : [{ y: sh.y0, k: 'launch' }]).map(e => `<span class="vl"><b>${esc(fmtYear(e.y))}</b> ${esc(vlogText(e.k, sh))}</span>`).join('');
-    const hv = sh.hev ? row('Flies', 'the Hevari banner') + row('Levy', sh.lev === 's' ? 'soldiers for the Hevari’s wars' : 'workers for the Hevari’s yards') : sh.freed ? row('Flies', 'its own banner (the Hevari one was torn down)') : '';
+    const hv = sh.ark ? row('Carries', 'the last free humans, fleeing the Hevari') : sh.hev ? row('Flies', 'the Hevari banner') + row('Levy', sh.lev === 's' ? 'soldiers for the Hevari’s wars' : 'workers for the Hevari’s yards') : sh.freed ? row('Flies', 'its own banner (the Hevari one was torn down)') : '';
     return [esc(sh.name) + (c ? ` · <span style="color:${c.color}">${esc(c.name)}</span>` : ''), `<span>${esc(I[1])}</span>` + hv + row('Bound for', XSTARS[sh.star][0] + ', ' + starLy(sh.star)) + (sh.from != null ? row('Sent from', (sh.fromW || XSTARS[sh.from][0]) + ', around ' + XSTARS[sh.from][0] + (c ? ' (a colony of the ' + c.name + ')' : '')) : row('Sent by', c ? 'the ' + c.name : 'a people now gone')) + row('Under way', fmtSpan(Math.max(0, Math.round(W.year - sh.y0))))
       + `<span class="pb"><i style="width:${(f * 100).toFixed(1)}%;background:${col}"></i></span><span class="pbl">${Math.round(f * 100)}% of the way</span>`
       + row('Crew left', fmtPop(sh.crew) + (sh.crew < c0 * .99 ? ' of ' + fmtPop(c0) : '')) + (sh.forgot ? row('Aboard', 'the crew have forgotten they are on a ship') : '') + `<span class="vlh">Ship’s log</span>` + lg]; }
@@ -6311,6 +6438,10 @@ function tipBody(t) {
     else if (q.kind === 'occmixed' || q.kind === 'occrebel' || q.kind === 'occcart' || q.kind === 'occstudy') { const c = d.c, S = W.occ || {}, k = occStOf(c) || 'study';
       h = `<span>${{ occmixed: 'A mixed town: Hevari spires raised among human houses by Collaborators who kneel to the Hevari.', occrebel: 'The banner of the rebels: the three suns, broken. They sabotage the Hevari colonies and burn the towers.', occcart: 'A smugglers’ cart, loaded with stolen Hevari tech for the black market.', occstudy: 'A hidden sky-lens. Watchers use it to study the Hevari in secret.' }[q.kind]}</span>` + row('People', 'the ' + c.name) + row('Stance', OCC_ST[k][0])
         + (q.kind === 'occmixed' ? row('Mixed buildings', String((S.mix && S.mix[c.id]) || 0)) : q.kind === 'occrebel' ? row('Colonies burnt', String(S.burnt || 0)) + row('Hidden cache', occCacheOf(c) ? 'yes' : 'none') : q.kind === 'occcart' ? row('Tech smuggled', String(Math.round(S.tech || 0))) : row('Discoveries', `${Math.min(3, Math.floor(occKn(c)))} of 3`)); }
+    else if (q.kind === 'resfallen') { const F = occFin(); h = `<span>All that is left of the Hevari reservation wall: broken stumps and rubble, already grown over.</span>` + (F && F.y != null ? row('Pulled down', fmtYear(F.y)) + row('Why', F.out === 'assimilation' ? 'humans and Hevari became one people' : 'the colonies fell and the peoples walked out') : ''); }
+    else if (q.kind === 'zoodome') { const F = occFin(); h = `<span>A dome of glass the Hevari raised over the reservation. Inside, the last humans live as their ancestors did, protected and unchanging, an exhibit for ever.</span>` + (F && F.y != null ? row('Closed', fmtYear(F.y)) : '') + row('Inside', resPeoples().map(c => c.name).join(', ') || 'no one'); }
+    else if (q.kind === 'zoovisit') h = `<span>A Hevari visitor gondola. Hevari come from far colonies to look down through the dome at the humans below, and to leave again.</span>`;
+    else if (q.kind === 'occark') { const F = occFin(); h = `<span>A cavern under the hills where Watchers build a ship of their own from what they have learned of the Hevari craft: an ark to carry humanity beyond their reach.</span>` + (F ? row('Built', Math.round(F.ark * 100) + '%') + row('Builders', q.d.c.name) : ''); }
     else if (q.kind === 'reswall') { const R = W.occ && W.occ.res; h = `<span>The wall of the Hevari reservation. Every people of the world lives behind it, fed and watched, and none may leave.</span>` + (R ? row('Built', fmtYear(R.y0)) + row('Peoples inside', String(resPeoples().length)) + row('Width of the reservation', Math.round((R.r - R.l) / 10) * 10 + ' paces') : ''); }
     else if (q.kind === 'resfence') h = `<span>A Hevari fence running out from the reservation wall across the emptied land. Humans who cross it are carried back.</span>`;
     else if (q.kind === 'respatrol') h = `<span>A Hevari patrol craft. It sweeps the reservation day and night, its searchlight on the villages below.</span>` + row('Watching', resPeoples().length + ' peoples');
@@ -6632,7 +6763,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>
