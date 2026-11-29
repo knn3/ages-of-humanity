@@ -76,8 +76,9 @@ async def main():
         check('right-clicking an engine tells what it is and how far it is built', 'Planet engine' in r and 'Built: 100%' in r and 'firing' in r, r.replace('\n', ' | ')[:220])
         await ev("() => { const b = document.querySelector('#tipClose'); if (b) b.click(); }")
         # the Long Voyage comes once the engines are ready
-        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; document.querySelector('#modal') && document.querySelector('#modal').classList.remove('open'); A.fateTick(1); return JSON.stringify({ ended: W.fates.ended }); }'''))
-        check('with every engine ready after the verdict, the Long Voyage begins', r['ended'] == 'wandering', str(r))
+        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; document.querySelector('#modal') && document.querySelector('#modal').classList.remove('open'); A.fateTick(1); return JSON.stringify({ ended: W.fates.ended, voy: !!W.voy }); }'''))
+        # since WE-03 the world sets out on its voyage here (W.voy); the Long Voyage ending comes later, once the voyage is under way
+        check('with every engine ready after the verdict, the Long Voyage begins (the world leaves its orbit)', r['voy'] and r['ended'] in (None, 'wandering'), str(r))
         # saving, garbage, old saves, new cycle
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; W.eng = { by: { 3: .25, 7: 1 }, said: 1, stall: true, done: false }; const d = A.serialize(), back = A.sanitizeWorld(JSON.parse(JSON.stringify(d)));
           const bad = JSON.parse(JSON.stringify(d)); bad.eng = { by: { 3: 5, x: .5, 9: 'q', 4: -1 }, said: 99, stall: 'yes', done: 0 }; const b2 = A.sanitizeWorld(bad);
