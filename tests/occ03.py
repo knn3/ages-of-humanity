@@ -42,12 +42,12 @@ async def main():
         check('towns inside cannot grow past a village, however many people there are', max(r['t']) <= K['RES_TIER'] and max(r['s']) <= 2 and min(r['t0']) > K['RES_TIER'] and r['hmax'] <= K['RES_H'], str(r))
         check('their numbers fall towards the Hevari limit and their armies stay small', max(r['pop']) <= 2 * K['RES_POP'] and r['mil'] <= 20, str(r['pop']))
         # running the world: borders stay inside, no new age, no space
-        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, R = W.occ.res, cs = W.civs.filter(c => c.alive && !c.machine); cs.forEach(c => { c.tech = 99.5; c.pop = 3e4; }); const e0 = cs.map(c => c.era), s0 = W.ships.length, b0 = W.bases.length;
+        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, R = W.occ.res, cs = W.civs.filter(c => c.alive && !c.machine); cs.forEach(c => { c.tech = 99.5; c.pop = 3e4; }); const e0 = cs.map(c => c.era), s0 = W.ships.filter(s => !s.hev && !s.freed).length, b0 = W.bases.length;
           const rnd = Math.random; let bad = 0; Math.random = () => 0.001; try { for (let i = 0; i < 40; i++) { A.shipTick(1); A.spaceTick(1); } } finally { Math.random = rnd; }
           for (let i = 0; i < 2500; i++) { A.step(0.1); if (W.civs.some(c => c.alive && !c.machine && (c.l < R.l - 1 || c.r > R.r + 1 || c.x < R.l || c.x > R.r))) bad++; }
-          return JSON.stringify({ bad, locked: A.tbLocked(), era: cs.every((c, i) => !c.alive || c.era === e0[i]), ships: W.ships.length - s0, bases: W.bases.length - b0, alive: W.civs.filter(c => c.alive).length, said: W.occ.res.said }); }'''))
+          return JSON.stringify({ bad, locked: A.tbLocked(), era: cs.every((c, i) => !c.alive || c.era === e0[i]), ships: W.ships.filter(s => !s.hev && !s.freed).length - s0, bases: W.bases.length - b0, alive: W.civs.filter(c => c.alive).length, said: W.occ.res.said }); }'''))
         check('in the running world every border stays inside the walls', r['bad'] == 0 and r['alive'] >= 1, str(r))
-        check('no people inside advances to a new age, and no ship or base goes to space', r['locked'] and r['era'] and r['ships'] == 0 and r['bases'] == 0, str(r))
+        check('no people inside advances to a new age, and no ship of their own or base goes to space (OCC-05 levy ships under the Hevari banner aside)', r['locked'] and r['era'] and r['ships'] == 0 and r['bases'] == 0, str(r))
         check('life in the reservation is told over the years', r['said'] == 7, str(r['said']))
         # leaving: a new people can only appear inside; one found outside is carried back
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, R = W.occ.res, V = A.V, L = V.lands.find(L => L.r < R.l - 800 || L.l > R.r + 800) || V.lands[0], x = (L.l + L.r) / 2;

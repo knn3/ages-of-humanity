@@ -1,0 +1,4 @@
+() => { const A = window.__aoh, W = A.W, O = W.occ, C = O && O.cli; if (!C) return JSON.stringify({ ended: W.fates.ended, occ: !!O, live: A.occLive(), age: O ? Math.round(W.simTime - O.t0) : null, cli: false });
+  const h = W.hist, n = re => h.filter(e => re.test(e.h)).length, cs = W.civs.filter(c => c.alive && !c.machine), bs = h.filter(e => /flying the Hevari banner/.test(e.h)).map(e => e.sh);
+  return JSON.stringify({ ended: W.fates.ended, res: !!O.res, y: C.y0, nl: C.nl, n: Math.round(C.n / 1e3) + 'k', per: cs.map(c => c.trait[0] + A.cliOf(c).k).join(' '), sol: C.lev.filter(e => e.k === 's').length + '/' + C.lev.length, amb: n(/ambush a Hevari levy/), said: C.said,
+    banner: bs.length, linked: bs.filter(x => x != null).length, inFlight: A.cliShips().length, freed: n(/tear down the Hevari banner/), worlds: (W.stars || []).filter(s => s.hev).length, told: n(/becomes a client species/) }); }

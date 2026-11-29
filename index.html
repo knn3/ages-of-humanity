@@ -522,7 +522,7 @@ function drawGalaxy(c2, w, h, sx, sy) {
     c2.fill();
   }
   // settled stars: a small dot in their people's colour, no labels or lines; a left click on it (or its chronicle lines) opens the world
-  for (const st of W.stars || []) { const [x, y] = starPos(st.star), px = sx + x * s, py = sy + y * s, c = civById(st.civ); if (Math.hypot(px - sx, py - sy) < 14) continue; c2.fillStyle = c ? c.color : '#c9a27c'; c2.globalAlpha = .7 * k; c2.beginPath(); c2.arc(px, py, 1.6, 0, 6.2832); c2.fill(); c2.globalAlpha = 1;
+  for (const st of W.stars || []) { const [x, y] = starPos(st.star), px = sx + x * s, py = sy + y * s, c = civById(st.civ); if (Math.hypot(px - sx, py - sy) < 14) continue; c2.fillStyle = st.hev ? CLI_COL : c ? c.color : '#c9a27c'; c2.globalAlpha = .7 * k; c2.beginPath(); c2.arc(px, py, 1.6, 0, 6.2832); c2.fill(); c2.globalAlpha = 1;
     if (k > .3) V.orbPicks.push({ x: px, y: py, r: 7, kind: 'starcol', c, i: W.stars.indexOf(st), d: st }); }
   // SIL-01 the ruins among the stars: a dim crossed ring where each dead civilisation was found, turning with the disc
   if (W.sil && k > .3) for (let i = 0; i < W.sil.sites.length; i++) { const t = W.sil.sites[i], a = t.a + gOmega(t.r) * T, px = gx + t.r * Math.cos(a) * R, py = gy + t.r * Math.sin(a) * R;
@@ -545,8 +545,8 @@ const lostMarks = () => W.lost || [];
 // what the lens is showing: { kind: 'ship', sh } or { kind: 'lost', m }, or null when closed or no longer there
 function lensTarget() {
   const L = V.lensShip; if (!L) return null;
-  if (L.kind === 'ship') { const sh = (W.ships || []).find(x => x.id === L.id); return sh ? { kind: 'ship', sh, star: sh.star, civ: sh.civ, name: sh.name, id: sh.id, from: sh.from != null ? sh.from : null } : null; }
-  const m = (W.lost || []).find(x => x.id === L.id); return m ? { kind: 'lost', m, star: m.star, civ: m.civ, name: m.name || 'Ship', id: m.id, from: m.from != null ? m.from : null } : null;
+  if (L.kind === 'ship') { const sh = (W.ships || []).find(x => x.id === L.id); return sh ? { kind: 'ship', sh, star: sh.star, civ: sh.civ, name: sh.name, id: sh.id, from: sh.from != null ? sh.from : null, hev: !!sh.hev } : null; }
+  const m = (W.lost || []).find(x => x.id === L.id); return m ? { kind: 'lost', m, star: m.star, civ: m.civ, name: m.name || 'Ship', id: m.id, from: m.from != null ? m.from : null, hev: !!m.hev } : null;
 }
 const lensOn = () => galK() > .3 && !!lensTarget();
 // a ship's course in the lens (lens units: 1 = the rim): a gentle quadratic curve from just off the Sun to its star.
@@ -592,7 +592,7 @@ function drawLens(c2, w, h, sx, sy) {
   if (V.lensShip && galK() < .3 && !V.zGlide) { V.lensShip = null; return; }   // zoomed back in: the lens closes
   const T = lensTarget(); if (V.lensShip && !T && !V.zGlide) { V.lensShip = null; return; }   // the ship arrived or was forgotten
   if (!T || galK() < .3) return;
-  const a = smooth(.3, .6, galK()), L = lensBox(w, h, sx, sy), R = L.r, c = civById(T.civ), col = c ? c.color : '#c9a27c';
+  const a = smooth(.3, .6, galK()), L = lensBox(w, h, sx, sy), R = L.r, c = civById(T.civ), col = T.hev ? CLI_COL : c ? c.color : '#c9a27c';
   c2.save(); c2.globalAlpha = a;
   // leader line from the Sun to the rim
   const ang = Math.atan2(sy - L.y, sx - L.x), ex = L.x + Math.cos(ang) * R, ey = L.y + Math.sin(ang) * R;
@@ -605,7 +605,8 @@ function drawLens(c2, w, h, sx, sy) {
   c2.strokeStyle = 'rgba(201,162,124,.12)'; c2.lineWidth = 1; for (const d of [.02, .08]) { c2.beginPath(); c2.arc(L.x, L.y, lensR(d) * R, 0, 6.2832); c2.stroke(); }
   // title: the ship's name; under the disc, how to close it
   c2.textAlign = 'center'; c2.textBaseline = 'alphabetic';
-  c2.fillStyle = 'rgba(232,214,180,.95)'; c2.font = '13px Marcellus, serif'; c2.fillText((T.kind === 'lost' ? 'The lost ' : 'The ') + T.name, L.x, L.y - R - 9);
+  c2.fillStyle = 'rgba(232,214,180,.95)'; c2.font = '13px Marcellus, serif'; c2.fillText((T.kind === 'lost' ? 'The lost ' : 'The ') + T.name, L.x, L.y - R - (T.hev ? 23 : 9));
+  if (T.hev) { c2.fillStyle = 'rgba(201,189,247,.92)'; c2.font = 'italic 10.5px "IBM Plex Sans Condensed", sans-serif'; c2.fillText('under the Hevari banner', L.x, L.y - R - 9); }
   c2.fillStyle = 'rgba(200,196,186,.6)'; c2.font = '10.5px "IBM Plex Mono", monospace'; c2.fillText('Esc or click outside to close', L.x, L.y + R + 16);
   // the Sun
   const sg = c2.createRadialGradient(L.x, L.y, 0, L.x, L.y, 10); sg.addColorStop(0, 'rgba(255,246,220,1)'); sg.addColorStop(.4, 'rgba(255,226,160,.6)'); sg.addColorStop(1, 'rgba(255,200,120,0)');
@@ -650,7 +651,7 @@ function drawLens(c2, w, h, sx, sy) {
   const labs = lensLabels(c2, L, items, dots), colOf = new Map(items.map(it => [it.name, it.col]));
   for (const lb of labs) { const mk = lb.name !== nm && lb.name !== fromNm; c2.font = mk ? '10px "IBM Plex Sans Condensed", sans-serif' : '11px "IBM Plex Sans Condensed", sans-serif'; c2.textAlign = 'left'; c2.lineWidth = 3; c2.strokeStyle = 'rgba(10,9,12,.9)'; c2.strokeText(lb.name, lb.x, lb.y); c2.fillStyle = colOf.get(lb.name); c2.fillText(lb.name, lb.x, lb.y); }
   c2.restore();
-  V.lens = { x: L.x, y: L.y, r: R, kind: T.kind, id: T.id, labels: labs.map(l => ({ x: l.x, y: l.y, w: l.w, h: l.h, name: l.name })), stars: [{ i: T.star, x: dx, y: dy }], from: fromNm ? { i: T.from, x: ox, y: oy } : null, ships: shipsAt, marks: marks.map(m => ({ k: m.k, f: m.f, x: m.x, y: m.y2 })) };
+  V.lens = { x: L.x, y: L.y, r: R, kind: T.kind, id: T.id, hev: !!T.hev, col, labels: labs.map(l => ({ x: l.x, y: l.y, w: l.w, h: l.h, name: l.name })), stars: [{ i: T.star, x: dx, y: dy }], from: fromNm ? { i: T.from, x: ox, y: oy } : null, ships: shipsAt, marks: marks.map(m => ({ k: m.k, f: m.f, x: m.x, y: m.y2 })) };
 }
 // Clicking a chronicle line about a ship: a ship on its way or lost opens the lens out in the galaxy; a ship that arrived opens a
 // close-up of the world it settled. instant: no glide (tests).
@@ -727,6 +728,8 @@ function worldLines(st) {
   const c = civById(st.civ), out = [];
   out.push(`Around ${XSTARS[st.star][0]}, ${starLy(st.star)}.`);
   out.push(st.from != null ? `Settled in ${fmtYear(st.t0)} by the crew of the ${st.name}, sent from ${st.fromW || XSTARS[st.from][0]} around ${XSTARS[st.from][0]}${c ? ', a colony of the ' + c.name : ''}.` : `Settled in ${fmtYear(st.t0)} by the crew of the ${st.name}${c ? ', sent by the ' + c.name : ''}.`);
+  if (st.hev) out.push('A labour colony of the Hevari, worked by human levies under the three suns.');
+  else if (st.freed) out.push('Its ship left Earth under the Hevari banner; the levy tore it down on the way and founded a free world.');
   out.push(`${fmtPop(st.pop)} people live here now.`);
   if (st.forgot) out.push('Its first settlers had forgotten they were on a ship; they stepped out under a strange sun and remembered.');
   for (const e of st.log || []) out.push(`${fmtYear(e.y)}: ${vlogText(e.k, st)}`);
@@ -2066,11 +2069,11 @@ const starLy = i => { const d = STAR_LY[XSTARS[i][0]]; return d == null ? '' : (
 const SHIPNAME = ['Long Hope', 'Patience', 'Far Shore', 'Seedling', 'Wayfarer', 'Covenant', 'Memory', 'Morning', 'Ark of Ages', 'Second Spring', 'Distant Light', 'Lantern'];
 const starXY = i => [XSTARS[i][1] * Math.cos(XSTARS[i][2]), XSTARS[i][1] * Math.sin(XSTARS[i][2])];
 // SV-03: each ship keeps a log of its voyage, { y: year, k: kind }; it goes with the ship to its colony (or its lost mark)
-const VLOG_K = ['launch', 'mutiny', 'plague', 'forgot', 'arrive', 'lost'], VLOG_MAX = 12;
+const VLOG_K = ['launch', 'mutiny', 'plague', 'forgot', 'arrive', 'lost', 'free'], VLOG_MAX = 12;
 // SV-05: how each event is marked on a ship's path in its lens
-const VMARK = { mutiny: { name: 'Mutiny', shape: 'diamond', col: '#e0664f', txt: '#f0a090' }, plague: { name: 'Plague', shape: 'dot', col: '#9bc45a', txt: '#c4dd9a' }, forgot: { name: 'Forgotten', shape: 'ring', col: '#c9c2b4', txt: '#d8d2c6' } };
+const VMARK = { mutiny: { name: 'Mutiny', shape: 'diamond', col: '#e0664f', txt: '#f0a090' }, plague: { name: 'Plague', shape: 'dot', col: '#9bc45a', txt: '#c4dd9a' }, forgot: { name: 'Forgotten', shape: 'ring', col: '#c9c2b4', txt: '#d8d2c6' }, free: { name: 'Banner torn down', shape: 'diamond', col: '#a593f2', txt: '#c9bdf7' } };
 const shipLog = (sh, k) => { (sh.log = sh.log || []).push({ y: Math.round(W.year), k, f: k === 'arrive' ? 1 : +clamp((W.simTime - sh.t0) / sh.dur, 0, 1).toFixed(3) }); if (sh.log.length > VLOG_MAX) sh.log.splice(1, 1); };
-const vlogText = (k, sh) => ({ launch: 'Leaves home', mutiny: 'Mutiny: the rebels take the bridge', plague: 'Plague: half the crew die', forgot: 'The crew forget they are on a ship', arrive: 'Reaches ' + XSTARS[sh.star][0], lost: 'Falls silent' })[k] || k;
+const vlogText = (k, sh) => ({ launch: 'Leaves home', mutiny: 'Mutiny: the rebels take the bridge', plague: 'Plague: half the crew die', forgot: 'The crew forget they are on a ship', arrive: 'Reaches ' + XSTARS[sh.star][0], lost: 'Falls silent', free: 'Mutiny: the levy tear down the Hevari banner' })[k] || k;
 // f: how far along the voyage it happened. Old logs have none: events come at each quarter of the way (see shipTick), so the
 // n-th event after the launch is placed at n quarters
 const sanVlog = (a, y0) => { let q = 0; const out = (Array.isArray(a) ? a : []).filter(e => e && VLOG_K.includes(e.k)).slice(-VLOG_MAX).map(e => { const o = { y: Math.round(Number.isFinite(+e.y) ? clamp(+e.y, -60000, 1e6) : y0), k: e.k };
@@ -2112,7 +2115,7 @@ function shipTick(dt) {
   // SV-07: a large, old star colony sends a ship of its own to the nearest free star, so settlement spreads outward from colony
   // to colony, not only from the home world. One ship in flight per colony; only to a star no one holds or is heading for.
   for (const st of [...W.stars]) {
-    if (st.pop < COL_SHIP_POP || W.year - st.t0 < COL_SHIP_AGE || W.ships.length >= SHIPS_MAX || W.ships.some(sh => sh.from === st.star)) continue;
+    if (st.hev || st.pop < COL_SHIP_POP || W.year - st.t0 < COL_SHIP_AGE || W.ships.length >= SHIPS_MAX || W.ships.some(sh => sh.from === st.star)) continue;
     if (Math.random() >= dt * COL_SHIP_RATE * (W.sil && civById(st.civ) ? silShips(civById(st.civ)) : 1)) continue;
     const si = nearFreeStar(st.star); if (si < 0) continue;
     const [ax, ay] = starXY(st.star), [bx, by] = starXY(si), sh = launchShip(st.civ, si, st.star, Math.hypot(bx - ax, by - ay) * .5), c = civById(st.civ);
@@ -2125,20 +2128,22 @@ function shipTick(dt) {
     if (f > .25 * (sh.told + 1) && sh.told < 3) {
       sh.told++;
       const roll = Math.random();
-      if (roll < .2) { sh.crew *= .6; shipLog(sh, 'mutiny'); log(`Mutiny aboard the ${esc(sh.name)}, sent by ${esc(who)}. The rebels take the bridge and change the ship's laws.`, 'event', sh.id); }
+      if (roll < .2 && sh.hev) { sh.crew *= .8; delete sh.hev; sh.freed = 1; shipLog(sh, 'free'); log(`Mutiny aboard the ${esc(sh.name)}. The levy tear down the Hevari banner and fly their own: the ship is human again, and it sails on.`, 'event', sh.id); }
+      else if (roll < .2) { sh.crew *= .6; shipLog(sh, 'mutiny'); log(`Mutiny aboard the ${esc(sh.name)}, sent by ${esc(who)}. The rebels take the bridge and change the ship's laws.`, 'event', sh.id); }
       else if (roll < .35) { sh.crew *= .5; shipLog(sh, 'plague'); log(`Plague aboard the ${esc(sh.name)}. Half its crew die between the stars.`, 'event', sh.id); }
       else if (roll < .5) { if (!sh.forgot) shipLog(sh, 'forgot'); sh.forgot = true; log(`On the ${esc(sh.name)}, the crew have forgotten they are on a ship. Their priests teach that the corridors are the whole world.`, 'event', sh.id); }
-      else if (roll < .56) { W.ships.splice(W.ships.indexOf(sh), 1); shipLog(sh, 'lost'); (W.lost = W.lost || []).push({ id: sh.id, star: sh.star, civ: sh.civ, f: clamp(f, 0, 1), t: W.simTime, name: sh.name, log: sh.log, ...(sh.from != null ? { from: sh.from } : {}) }); if (W.lost.length > LOST_MAX) W.lost.shift(); log(`The ${esc(sh.name)} falls silent somewhere between the stars. No one will ever know why.`, 'event', sh.id); continue; }
+      else if (roll < .56) { W.ships.splice(W.ships.indexOf(sh), 1); shipLog(sh, 'lost'); (W.lost = W.lost || []).push({ id: sh.id, star: sh.star, civ: sh.civ, f: clamp(f, 0, 1), t: W.simTime, name: sh.name, log: sh.log, ...(sh.from != null ? { from: sh.from } : {}), ...(sh.hev ? { hev: 1 } : {}) }); if (W.lost.length > LOST_MAX) W.lost.shift(); log(`The ${esc(sh.name)} falls silent somewhere between the stars. No one will ever know why.`, 'event', sh.id); continue; }
     }
     if (f >= 1) {
       W.ships.splice(W.ships.indexOf(sh), 1);
       shipLog(sh, 'arrive');
       const st = { star: sh.star, civ: sh.civ, name: sh.name, pop: sh.crew, t0: Math.round(W.year), forgot: !!sh.forgot, log: sh.log, sid: sh.id };
+      if (sh.hev) st.hev = 1; if (sh.freed) st.freed = 1;
       if (sh.from != null) { st.from = sh.from; st.fromW = sh.fromW || XSTARS[sh.from][0]; }
       st.world = worldName(st); W.stars.push(st);
-      const home = sh.from != null ? `${c && c.alive ? esc('The ' + c.name) + ' now hold another star, settled' : 'A new colony is born,'} from ${esc(st.fromW)} and not from Earth.` : c && c.alive ? esc('The ' + c.name) + ' have a colony among the stars.' : 'Its settlers have no homeland left to answer to.';
-      log(`After ${fmtSpan(Math.max(1, Math.round(W.year - sh.y0)))}, the ${esc(sh.name)} reaches ${esc(XSTARS[sh.star][0])}.${sh.forgot ? ' Its crew step out under a strange sun and remember, at last, what they are.' : ''} ${home}` + ` They call their new world ${esc(st.world)}.`, 'world', sh.id);
-      banner('A new star', `${XSTARS[sh.star][0]} · ${sh.name}`, c ? c.color : '#c9a27c');
+      const home = sh.hev ? 'Its levy will work it for the Hevari, under the three suns, and will not come home.' : sh.from != null ? `${c && c.alive ? esc('The ' + c.name) + ' now hold another star, settled' : 'A new colony is born,'} from ${esc(st.fromW)} and not from Earth.` : c && c.alive ? esc('The ' + c.name) + ' have a colony among the stars.' : 'Its settlers have no homeland left to answer to.';
+      log(`After ${fmtSpan(Math.max(1, Math.round(W.year - sh.y0)))}, the ${esc(sh.name)} reaches ${esc(XSTARS[sh.star][0])}.${sh.forgot ? ' Its crew step out under a strange sun and remember, at last, what they are.' : ''} ${home}` + ` They call their new world ${esc(st.world)}.`, sh.hev ? 'fate' : 'world', sh.id);
+      banner(sh.hev ? 'A Hevari labour world' : 'A new star', `${XSTARS[sh.star][0]} · ${sh.name}`, sh.hev ? CLI_COL : c ? c.color : '#c9a27c');
     }
   }
   for (const st of W.stars) st.pop = Math.min(5e8, st.pop * (1 + .01 * dt));
@@ -2384,6 +2389,7 @@ function occTick(dt) {
   occAlTick(dt);
   resTick(dt);
   occStTick(dt);
+  cliTick(dt);
 }
 function occWithdraw() {
   const S = W.occ; if (!S) return false; const live = S.towers.filter(t => t.state === 'grow'); if (!live.length) return false;
@@ -2512,6 +2518,54 @@ const OCC_RUN = {
     log(fillT('Watchers of {civ} count the Hevari craft from hidden hilltops and write down everything they see.', names(c)), 'fate'); return null;
   }
 };
+// OCC-05: a client species. Once the colonies have stood long enough (CLI_T sim s after the landing, with a tower grown to a
+// colony; sooner behind the reservation walls) humanity becomes a servant people of the Hevari: W.occ.cli = { t0, y0, said, n, nl,
+// lev: [{ y, civ, n, k: 'w'|'s', ship }] }. About every CLI_LEV_T sim s each people gives a levy of workers or soldiers (a few per
+// cent of its numbers) that is carried off-world; Collaborators give more and go proudly, Rebels give fewer, grieve and may ambush
+// the convoy. Some levies sail in human-built ships under the Hevari banner (sh.hev): their voyage lines are violet in the lens and
+// the chronicle, and they found labour colonies for the Hevari (st.hev). A mutiny on the way can tear the banner down (log 'free').
+const CLI_T = 80, CLI_RES_T = 20, CLI_LEV_T = 40, CLI_LEV_MAX = 30, CLI_SHIP_P = .45, CLI_SHIPS = 4, CLI_COL = '#a593f2';
+const CLI_SHIPN = ['Tithe', 'Obedience', 'Third Sun', 'Faithful Hand', 'Toru’s Gift', 'Quiet Service', 'Bent Knee', 'Hevar’s Due', 'Patient Hands', 'Glyph of Three', 'Long Tribute', 'Ashen Oath'];
+const CLI_SAY = ['Human crews now work the Hevari yards in orbit. Children learn the three-sun tongue before their own.', 'In Hevari speech humanity has a new name: <i>the hands</i>. Few people now remember another.', 'Human soldiers fight the Hevari’s wars at stars no one on Earth has seen. Their names come home, years late, on glyph-stones.'];
+const cliOn = () => !!(W.occ && W.occ.cli);
+const cliOf = c => { const L = cliOn() ? W.occ.cli.lev : []; let n = 0, k = 0; for (const e of L) if (e.civ === c.id) { n += e.n; k++; } return { n, k }; };
+const cliShips = () => (W.ships || []).filter(sh => sh.hev);
+function cliBegin() {
+  const S = W.occ; if (!S || S.cli) return false;
+  S.cli = { t0: W.simTime, y0: Math.round(W.year), said: 0, n: 0, nl: 0, lev: [] };
+  log('<b>Humanity becomes a client species of the Hevari.</b> After centuries under the colonies, the peoples of Earth now work and fight for their masters, and send their young to the stars in Hevari service.', 'fate');
+  banner('A client species', 'humanity serves the Hevari', CLI_COL); return true;
+}
+// a levy from people c; returns it (or null when the Rebels ambush the convoy and it never leaves)
+function cliLevy(c, force) {
+  const S = W.occ, C = S.cli; if (!C) return null; const k = occStOf(c), sol = Math.random() < (k === 'rebel' || c.trait === 'Warlike' ? .65 : .35), fr = (k === 'worship' ? .045 : k === 'rebel' ? .02 : .03) * (.7 + .6 * Math.random());
+  if (!force && k === 'rebel' && Math.random() < .3) { c.pop *= .96; c.stability = Math.max(0, c.stability - 4); log(fillT('Rebels of {civ} ambush a Hevari levy convoy and free the young people it carried. The Hevari burn three villages in return.', names(c)), 'war'); return null; }
+  const n = Math.max(1000, Math.round(c.pop * fr / 1000) * 1000); c.pop = Math.max(1000, c.pop - n); C.n += n; C.nl++;
+  if (k === 'worship') c.stability = Math.min(100, c.stability + 2); else c.stability = Math.max(0, c.stability - (k === 'rebel' ? 5 : 2));
+  const e = { y: Math.round(W.year), civ: c.id, n, k: sol ? 's' : 'w' }; C.lev.push(e); if (C.lev.length > CLI_LEV_MAX) C.lev.shift();
+  const what = `${fmtPop(n)} ${sol ? 'soldiers' : 'workers'}`, why = sol ? 'to fight in the Hevari’s wars' : 'to labour in the Hevari’s far yards and mines';
+  let sh = null;
+  if ((force === 'ship' || (force == null && Math.random() < CLI_SHIP_P)) && cliShips().length < CLI_SHIPS && W.ships.length < SHIPS_MAX) {
+    const taken = starsTaken(), free = XSTARS.map((x, i) => i).filter(i => !taken.has(i)), si = free.length ? pick(free) : (Math.random() * XSTARS.length) | 0;
+    sh = launchShip(c.id, si, null, XSTARS[si][1] * .5); const used = new Set(W.ships.map(x => x.name).concat(W.stars.map(x => x.name)));
+    sh.name = CLI_SHIPN.find(x => !used.has(x)) || CLI_SHIPN[sh.id % CLI_SHIPN.length] + ' ' + ROMAN[(C.nl) % ROMAN.length];
+    sh.crew = sh.crew0 = n; sh.hev = 1; sh.lev = e.k; e.ship = sh.id;
+    log(fillT(`A levy of ${what} from {civ} boards the ${esc(sh.name)}, built in human yards and flying the Hevari banner, bound for ${esc(XSTARS[si][0])} ${why}.`, names(c)), 'fate', sh.id);
+  } else log(fillT(k === 'worship' ? `{Civ} send ${what} to the Hevari, proudly, ${why}. Hevari craft carry them off-world.` : k === 'rebel' ? `The Hevari take a levy of ${what} from {civ} ${why}. Mothers stand in the road as the craft rise.` : `The Hevari take a levy of ${what} from {civ}, ${why}. Hevari craft carry them off-world.`, names(c)), 'fate');
+  return e;
+}
+function cliTick(dt) {
+  const S = W.occ; if (!S || !occLive()) return;
+  if (!S.cli) { const ok = S.towers.some(t => t.state === 'grow' && t.g >= .5) && (W.simTime - S.t0 >= CLI_T || (S.res && W.simTime - S.res.t0 >= CLI_RES_T)); if (!ok) return; cliBegin(); }
+  const C = S.cli, age = W.simTime - C.t0;
+  for (let k = 0; k < CLI_SAY.length; k++) if (!(C.said & (1 << k)) && age > 30 + k * 60) { C.said |= 1 << k; log(CLI_SAY[k], 'fate'); }
+  for (const c of alive()) { if (c.machine || c.pop < 5000) continue; const k = occStOf(c); if (Math.random() < dt / CLI_LEV_T * (k === 'worship' ? 1.4 : k === 'rebel' ? .7 : 1)) cliLevy(c); }
+}
+function sanCli(d) {
+  if (!d || typeof d !== 'object') return null; const n = (v, a, b, def = 0) => Number.isFinite(+v) ? clamp(+v, a, b) : def;
+  const lev = (Array.isArray(d.lev) ? d.lev : []).filter(e => e && typeof e === 'object').slice(-CLI_LEV_MAX).map(e => ({ y: n(e.y, -60000, 1e6) | 0, civ: n(e.civ, 0, 1e9) | 0, n: n(e.n, 0, 1e10) | 0, k: e.k === 's' ? 's' : 'w', ...(e.ship != null && Number.isFinite(+e.ship) ? { ship: n(e.ship, 0, 1e9) | 0 } : {}) }));
+  return { t0: n(d.t0, -1e9, 1e12), y0: n(d.y0, -60000, 1e6) | 0, said: n(d.said, 0, 7) | 0, n: n(d.n, 0, 1e12), nl: n(d.nl, 0, 1e7) | 0, lev };
+}
 function sanRes(d) {
   if (!d || typeof d !== 'object' || !Number.isFinite(+d.l) || !Number.isFinite(+d.r)) return null; const n = (v, a, b, def = 0) => Number.isFinite(+v) ? clamp(+v, a, b) : def;
   const l = n(d.l, 0, WORLD_W - 120) | 0, r = n(d.r, l + 100, WORLD_W) | 0;
@@ -2523,6 +2577,7 @@ function sanOcc(d) {
   const res = sanRes(d.res); if (!towers.length && !res) return null;
   const o = { t0: n(d.t0, -1e9, 1e12), y0: n(d.y0, -60000, 1e6) | 0, src: d.src === 'event' ? 'event' : 'tb', towers, said: n(d.said, 0, 31) | 0 };
   if (res) o.res = res;
+  { const v = sanCli(d.cli); if (v) o.cli = v; }
   const idMap = (m, f) => m && typeof m === 'object' ? Object.fromEntries(Object.entries(m).filter(([k]) => /^\d+$/.test(k)).slice(0, 60).map(([k, v]) => [k, f(v)]).filter(([, v]) => v != null)) : null;
   { const v = idMap(d.st, x => OCC_ST[x] ? x : null); if (v) o.st = v; } { const v = idMap(d.kn, x => Number.isFinite(+x) ? clamp(+x, 0, 9) : null); if (v) o.kn = v; } { const v = idMap(d.mix, x => Number.isFinite(+x) ? clamp(+x, 0, 3) | 0 : null); if (v) o.mix = v; }
   for (const f of ['tech', 'burnt', 'sab', 'found', 'betray']) if (d[f] != null && Number.isFinite(+d[f])) o[f] = clamp(+d[f], 0, 1e5);
@@ -6060,8 +6115,8 @@ function sanitizeWorld(d) {
   w.dyson = { by: {}, total: 0, mark: 0 }; if (d.dyson && typeof d.dyson === 'object') { for (const [k, v] of Object.entries(d.dyson.by || {})) if (/^\d+$/.test(k)) w.dyson.by[k] = n(v, 0, SWARM_FULL); w.dyson.total = n(d.dyson.total, 0, SWARM_FULL); w.dyson.mark = n(d.dyson.mark, 0, 4) | 0; }
   w.megas = (Array.isArray(d.megas) ? d.megas : []).filter(m => m && m.type === 'cylinder').slice(0, 40).map(m => ({ type: 'cylinder', civ: n(m.civ, 0, 1e9) | 0, a: n(m.a, 0, 7) }));
   w.colonies = (Array.isArray(d.colonies) ? d.colonies : []).filter(k => k && BODY[k.body]).slice(0, 8).map(k => ({ id: n(k.id, 0, 1e9) | 0, name: String(k.name || 'Colony').slice(0, 20), color: /^#[0-9a-f]{6}$/i.test(k.color) ? k.color : '#b8c4ff', trait: TRAITS[k.trait] ? k.trait : 'Curious', body: k.body, base: String(k.base || '').slice(0, 24), pop: n(k.pop, 0, 1e10), parent: n(k.parent, 0, 1e9) | 0, free: !!k.free, tension: n(k.tension, 0, 1), war: k.war && typeof k.war === 'object' ? { t: n(k.war.t, 0, 1e4), len: n(k.war.len, 1, 1e4, 60) } : null, era: n(k.era, 0, MAXERA) | 0, tech: n(k.tech, 0, 100), born: n(k.born, -60000, 1e6) | 0 }));
-  w.ships = (Array.isArray(d.ships) ? d.ships : []).filter(x => x && XSTARS[x.star]).slice(0, 40).map(x => ({ id: n(x.id, 0, 1e9) | 0, civ: n(x.civ, 0, 1e9) | 0, star: n(x.star, 0, XSTARS.length - 1) | 0, name: String(x.name || 'Ship').slice(0, 24), t0: n(x.t0, -1e9, 1e12), dur: n(x.dur, 10, 1e5, 200), crew: n(x.crew, 0, 1e9), y0: n(x.y0, -60000, 1e6) | 0, told: n(x.told, 0, 3) | 0, forgot: !!x.forgot, crew0: n(x.crew0, 1, 1e9, 1e5), log: sanVlog(x.log, n(x.y0, -60000, 1e6) | 0), ...sanFrom(x) }));
-  w.lost = (Array.isArray(d.lost) ? d.lost : []).filter(x => x && XSTARS[x.star]).slice(-LOST_MAX).map(x => ({ id: n(x.id, 0, 1e9) | 0, star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, f: n(x.f, 0, 1), t: n(x.t, -1e9, 1e12), name: String(x.name || 'Ship').slice(0, 24), log: sanVlog(x.log, null), ...sanFrom(x, 1) }));
+  w.ships = (Array.isArray(d.ships) ? d.ships : []).filter(x => x && XSTARS[x.star]).slice(0, 40).map(x => ({ id: n(x.id, 0, 1e9) | 0, civ: n(x.civ, 0, 1e9) | 0, star: n(x.star, 0, XSTARS.length - 1) | 0, name: String(x.name || 'Ship').slice(0, 24), t0: n(x.t0, -1e9, 1e12), dur: n(x.dur, 10, 1e5, 200), crew: n(x.crew, 0, 1e9), y0: n(x.y0, -60000, 1e6) | 0, told: n(x.told, 0, 3) | 0, forgot: !!x.forgot, crew0: n(x.crew0, 1, 1e9, 1e5), log: sanVlog(x.log, n(x.y0, -60000, 1e6) | 0), ...sanFrom(x), ...(x.hev ? { hev: 1 } : {}), ...(x.hev || x.freed ? { lev: x.lev === 's' ? 's' : 'w' } : {}), ...(x.freed ? { freed: 1 } : {}) }));
+  w.lost = (Array.isArray(d.lost) ? d.lost : []).filter(x => x && XSTARS[x.star]).slice(-LOST_MAX).map(x => ({ id: n(x.id, 0, 1e9) | 0, star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, f: n(x.f, 0, 1), t: n(x.t, -1e9, 1e12), name: String(x.name || 'Ship').slice(0, 24), log: sanVlog(x.log, null), ...sanFrom(x, 1), ...(x.hev ? { hev: 1 } : {}) }));
   w.eng = d.eng && typeof d.eng === 'object' ? { by: Object.fromEntries(Object.entries(d.eng.by && typeof d.eng.by === 'object' ? d.eng.by : {}).filter(([k, v]) => /^\d+$/.test(k) && Number.isFinite(+v)).slice(0, 60).map(([k, v]) => [k, clamp(+v, 0, 1)])), said: n(d.eng.said, 0, 15) | 0, stall: !!d.eng.stall, done: !!d.eng.done } : null;
   { const A0 = d.asc && typeof d.asc === 'object' ? d.asc : null, nm = (o, a, b) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^\d+$/.test(k) && Number.isFinite(+v)).slice(0, 60).map(([k, v]) => [k, clamp(+v, a, b)]));
     w.asc = A0 ? { up: nm(A0.up, 0, 1), minds: nm(A0.minds, 0, 1e12), said: Object.fromEntries(Object.entries(nm(A0.said, 0, 63)).map(([k, v]) => [k, v | 0])), pop: {}, green: nm(A0.green, 0, 1), hold: sanHold(A0.hold) } : null; }
@@ -6070,7 +6125,7 @@ function sanitizeWorld(d) {
   w.sil = sanSil(d.sil);
   w.voy = d.voy && typeof d.voy === 'object' && Number.isFinite(+d.voy.t0) ? { t0: n(d.voy.t0, -1e9, 1e12), y0: n(d.voy.y0, -60000, 1e6) | 0, said: n(d.voy.said, 0, 511) | 0, done: !!d.voy.done, out: ['arrive', 'lost'].includes(d.voy.out) ? d.voy.out : null, dest: n(d.voy.dest, 0, NEWSUN.length - 1) | 0, t1: d.voy.t1 != null && Number.isFinite(+d.voy.t1) ? n(d.voy.t1, -1e9, 1e12) : null, jup: d.voy.jup && typeof d.voy.jup === 'object' ? { wars: n(d.voy.jup.wars, 0, 99) | 0, out: ['clear', 'scarred'].includes(d.voy.jup.out) ? d.voy.jup.out : null } : null } : null;
   w.sun = d.sun && typeof d.sun === 'object' ? { k: n(d.sun.k, 0, 1), said: n(d.sun.said, 0, 15) | 0 } : { k: 0, said: 0 };
-  w.stars = (Array.isArray(d.stars) ? d.stars : []).filter(x => x && XSTARS[x.star]).slice(0, 60).map(x => ({ star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, name: String(x.name || 'Ship').slice(0, 24), pop: n(x.pop, 0, 1e10), t0: n(x.t0, -60000, 1e6) | 0, forgot: !!x.forgot, log: sanVlog(x.log, null), sid: x.sid != null && Number.isFinite(+x.sid) ? n(x.sid, 0, 1e9) | 0 : null, world: typeof x.world === 'string' && x.world ? String(x.world).slice(0, 28) : WORLDN[(n(x.star, 0, 99) | 0) * 7 % WORLDN.length], ...sanFrom(x) }));
+  w.stars = (Array.isArray(d.stars) ? d.stars : []).filter(x => x && XSTARS[x.star]).slice(0, 60).map(x => ({ star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, name: String(x.name || 'Ship').slice(0, 24), pop: n(x.pop, 0, 1e10), t0: n(x.t0, -60000, 1e6) | 0, forgot: !!x.forgot, log: sanVlog(x.log, null), sid: x.sid != null && Number.isFinite(+x.sid) ? n(x.sid, 0, 1e9) | 0 : null, world: typeof x.world === 'string' && x.world ? String(x.world).slice(0, 28) : WORLDN[(n(x.star, 0, 99) | 0) * 7 % WORLDN.length], ...sanFrom(x), ...(x.hev ? { hev: 1 } : {}), ...(x.freed ? { freed: 1 } : {}) }));
   w.bases = (Array.isArray(d.bases) ? d.bases : []).filter(b => b && BODY[b.body]).slice(0, 64).map(b => ({ id: n(b.id, 0, 1e9) | 0, civ: n(b.civ, 0, 1e9) | 0, body: b.body, name: String(b.name || 'Base').slice(0, 24), pop: n(b.pop, 0, 1e9), t0: n(b.t0, -60000, 1e6) | 0 })); w.debris = n(d.debris, 0, 1); w.kessler = d.kessler == null ? null : n(d.kessler, -1e9, 1e12); w.warCount = n(d.warCount, 0, 1e6) | 0; w.lastWarT = n(d.lastWarT, -1e9, 1e12); w.nukeT = d.nukeT == null ? null : n(d.nukeT, -1e9, 1e12);
   w.sig = d.sig && typeof d.sig === 'object' ? { t: n(d.sig.t, -1e9, 1e12), era: n(d.sig.era, 0, MAXERA) | 0 } : null;
   w.ruins = (Array.isArray(d.ruins) ? d.ruins : []).filter(r => r && RUIN_NAME[r.k]).slice(-48).map(r => ({ x: n(r.x, 0, WORLD_W) | 0, w: n(r.w, 10, 600, 40) | 0, h: n(r.h, 4, 220, 30) | 0, era: n(r.era, 0, MAXERA) | 0, k: r.k, t0: n(r.t0, -1e9, 1e12), by: String(r.by || '').slice(0, 20) }));
@@ -6213,9 +6268,10 @@ function orbitTipBody(q) {
   if (q.kind === 'claim') { const r = q.d, E = ELEMENTS[r.type]; return [esc(E.name) + (c ? ` · <span style="color:${c.color}">${esc(c.name)}</span>` : ''), `<span>${esc(E.sub)}.</span>` + row('Where', SPACE_BODY[E.space]) + row('Mined by', c ? 'the ' + c.name : 'no one yet: peoples from the Planetary Age on can take it')]; }
   if (q.kind === 'deadciv') { const t = q.d, K = silKind(t); return [esc(t.name[0].toUpperCase() + t.name.slice(1)), `<span>${esc(K[2])}</span>` + row('What is left', K[1]) + row('Dead for', t.dead + ' million years') + row('Found', fmtYear(W.sil.y) + (W.sil.byName ? ' by the astronomers of the ' + W.sil.byName : '')) + row('Where', (Math.round(t.r * 50) * 1000).toLocaleString('en-US') + ' light years from the centre of the galaxy')]; }
   if (q.kind === 'starcol') { const st = q.d; return [esc(XSTARS[st.star][0]) + (c ? ` · <span style="color:${c.color}">${esc(c.name)}</span>` : ''), `<span>${esc(I[1])}</span>` + row('Distance', starLy(st.star)) + row('Founded by', 'the crew of the ' + st.name + (st.from != null ? ', sent from ' + (st.fromW || XSTARS[st.from][0]) : c ? ', sent by the ' + c.name : '')) + row('Settled', fmtYear(st.t0)) + row('People', fmtPop(st.pop)) + (st.world ? row('World', st.world + ' (left click to see it)') : '')]; }
-  if (q.kind === 'voyage') { const sh = q.d, f = clamp((W.simTime - sh.t0) / sh.dur, 0, 1), col = c ? c.color : '#c9a27c', c0 = sh.crew0 || 1e5;
+  if (q.kind === 'voyage') { const sh = q.d, f = clamp((W.simTime - sh.t0) / sh.dur, 0, 1), col = sh.hev ? CLI_COL : c ? c.color : '#c9a27c', c0 = sh.crew0 || 1e5;
     const lg = (sh.log && sh.log.length ? sh.log : [{ y: sh.y0, k: 'launch' }]).map(e => `<span class="vl"><b>${esc(fmtYear(e.y))}</b> ${esc(vlogText(e.k, sh))}</span>`).join('');
-    return [esc(sh.name) + (c ? ` · <span style="color:${c.color}">${esc(c.name)}</span>` : ''), `<span>${esc(I[1])}</span>` + row('Bound for', XSTARS[sh.star][0] + ', ' + starLy(sh.star)) + (sh.from != null ? row('Sent from', (sh.fromW || XSTARS[sh.from][0]) + ', around ' + XSTARS[sh.from][0] + (c ? ' (a colony of the ' + c.name + ')' : '')) : row('Sent by', c ? 'the ' + c.name : 'a people now gone')) + row('Under way', fmtSpan(Math.max(0, Math.round(W.year - sh.y0))))
+    const hv = sh.hev ? row('Flies', 'the Hevari banner') + row('Levy', sh.lev === 's' ? 'soldiers for the Hevari’s wars' : 'workers for the Hevari’s yards') : sh.freed ? row('Flies', 'its own banner (the Hevari one was torn down)') : '';
+    return [esc(sh.name) + (c ? ` · <span style="color:${c.color}">${esc(c.name)}</span>` : ''), `<span>${esc(I[1])}</span>` + hv + row('Bound for', XSTARS[sh.star][0] + ', ' + starLy(sh.star)) + (sh.from != null ? row('Sent from', (sh.fromW || XSTARS[sh.from][0]) + ', around ' + XSTARS[sh.from][0] + (c ? ' (a colony of the ' + c.name + ')' : '')) : row('Sent by', c ? 'the ' + c.name : 'a people now gone')) + row('Under way', fmtSpan(Math.max(0, Math.round(W.year - sh.y0))))
       + `<span class="pb"><i style="width:${(f * 100).toFixed(1)}%;background:${col}"></i></span><span class="pbl">${Math.round(f * 100)}% of the way</span>`
       + row('Crew left', fmtPop(sh.crew) + (sh.crew < c0 * .99 ? ' of ' + fmtPop(c0) : '')) + (sh.forgot ? row('Aboard', 'the crew have forgotten they are on a ship') : '') + `<span class="vlh">Ship’s log</span>` + lg]; }
   let h = `<span>${esc(I[1])}</span>`;
@@ -6280,6 +6336,7 @@ function tipBody(t) {
   if (W.tb && W.tb.stances[c.id]) h += row('Facing the Hevari', TB_STANCE[W.tb.stances[c.id]][0] + ': they ' + TB_STANCE[W.tb.stances[c.id]][1]) + (W.tb.strat === c.id ? row('Secret', 'their leaders hold a plan no one else knows') : '');
   { const sh = (W.ships || []).filter(x => x.civ === c.id), stc = (W.stars || []).filter(x => x.civ === c.id); if (sh.length) h += row('Ships in flight', sh.map(x => `${x.name} to ${XSTARS[x.star][0]} (${Math.round((W.simTime - x.t0) / x.dur * 100)}%)`).join(', ')); if (stc.length) h += row('Star colonies', stc.map(x => XSTARS[x.star][0]).join(', ')); }
   if (occStOf(c) && !c.machine) h += row('Under the Hevari', OCC_ST[occStOf(c)][0] + ': they ' + OCC_ST[occStOf(c)][1] + (occCacheOf(c) ? ' (a hidden cache helps them)' : ''));
+  if (cliOn() && !c.machine) { const q = cliOf(c); if (q.k) h += row('Levies', fmtPop(q.n) + ' sent off-world for the Hevari in ' + q.k + ' ' + (q.k === 1 ? 'levy' : 'levies')); }
   if (inRes(c.x) && !c.machine) h += row('Reservation', 'behind the Hevari walls since ' + fmtYear(W.occ.res.y0) + ' (villages only, no new ages)');
   if (W.occ && W.occ.al && occAlOf(c) >= .01) h += row('Strange ground', `${Math.round(occAlOf(c) * 100)}% of the land (crops fail on it)`);
   if (W.asc && (ascOf(c) > 0 || (W.asc.said[c.id] & 8))) h += row('Uploaded', ascOf(c) > 0 ? `${Math.round(ascOf(c) * 100)}% (${fmtPop(ascMinds(c))} minds in the machines)` : 'refuses the upload');
@@ -6575,7 +6632,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>
