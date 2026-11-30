@@ -1561,7 +1561,7 @@ function applyEvent0(ev, x, opts) {
   if (!perCiv) log(custom ? fillT(tmpl, {}) : fillT(txt(ev.text, lead ? lead.era : 0), {}), ek);
   if (!targets.length && ev.scope === 'local') log(`${esc(ev.name)} strikes where no people live.`, ek);
   targets.forEach(({ c, k }, i) => {
-    const sc = (ev.scale ? ev.scale[c.era] : 1) * k * (ev.id === 'flood' && c._.res && c._.res.keys.has('wetland') ? .6 : 1);
+    const sc = (ev.scale ? ev.scale[c.era] : 1) * k * (ev.id === 'flood' && c._.res && c._.res.keys.has('wetland') ? .6 : 1) * (!opts.random && !opts.rule && !opts.fate && W.sim ? simPow(c, ev) : 1);
     applyFx(c, ev.fx, sc);
     if (ev.over) c.mods.push({ until: W.simTime + ev.over.dur, food: (ev.over.food || 0) * k, techMul: ev.over.techMul ? 1 + (ev.over.techMul - 1) * k : 1, stab: (ev.over.stab || 0) * k, name: ev.name });
     if (ev.ruin) c.ruin = Math.max(c.ruin, ev.ruin * k);
@@ -3264,7 +3264,7 @@ const SIM_KIND = { dis: ['disaster', 'disasters'], gen: ['genius', 'geniuses'], 
 const SIM_STAGE = ['counting the signs', 'see a pattern in the signs', 'suspect a hand behind history'];
 // by character, what suspecting a hand does to a people
 const SIM_MOD = { Devout: { stab: 4, name: 'A god behind history' }, Curious: { techMul: 1.05, name: 'Hunting the hand' }, Merged: { techMul: 1.05, name: 'Hunting the hand' }, Mercantile: { stab: -2, name: 'Fear of the hand' }, Warlike: { stab: -3, name: 'Fear of the hand' } };
-const simFresh = () => ({ n: 0, k: { dis: 0, gen: 0, el: 0, odd: 0 }, seen: {}, st: {}, first: 0, last: null, banT: null, rec: {}, next: {}, wrote: {}, msgs: [] });
+const simFresh = () => ({ n: 0, k: { dis: 0, gen: 0, el: 0, odd: 0 }, seen: {}, st: {}, first: 0, last: null, banT: null, rec: {}, next: {}, wrote: {}, msgs: [], qn: 0, tr: {}, pr: {}, att: {}, hid: 0, igl: {}, resB: 0 });
 const simKind = ev => SIM_GEN.includes(ev.id) ? 'gen' : (ev.cat === 'Nature' || ev.cat === 'Space' || SIM_BAD.includes(ev.id)) ? 'dis' : 'odd';
 const simKeeps = c => !c.machine && c.era >= SIM_ERA;
 const simSeen = c => (W.sim && W.sim.seen[c.id]) || 0;
@@ -3277,7 +3277,7 @@ function simNote(kind, x, what) {
   for (const c of alive()) { if (!simKeeps(c)) continue; simArch(c);
     const near = x == null || (x >= c.l && x <= c.r) ? 1 : SIM_FAR;
     S.seen[c.id] += near * (SIM_TRAIT[c.trait] || 1);
-    if (near === 1 && what) { const R = simRec(c); if (kind === 'dis') { R.dn++; R.dis = what; if (simStage(c) >= 2) { const N = S.next || (S.next = {}); N[c.id] = Math.min(N[c.id] == null ? 1e12 : N[c.id], W.simTime + rand(2, SIM_URGENT * .2)); } }
+    if (near === 1 && what) { const R = simRec(c); if (kind === 'dis') { simBreak(c); R.dn++; R.dis = what; if (simStage(c) >= 2) { const N = S.next || (S.next = {}); N[c.id] = Math.min(N[c.id] == null ? 1e12 : N[c.id], W.simTime + rand(2, SIM_URGENT * .2)); } }
       else if (kind === 'gen' || kind === 'el' || SIM_GIFT.includes(what)) { R.gn++; R.gift = what; } } }
   S.n++; S.k[kind] = (S.k[kind] || 0) + 1;
 }
@@ -3295,8 +3295,9 @@ function simTick(dt) {
     if (st === 2 && v < SIM_HAND * .5) { S.st[c.id] = 1; log(fillT('The talk of a hand behind history fades in {civ}. The world has been quiet for a long time.', m), 'world'); }
     if ((S.st[c.id] | 0) >= 2) { const d = SIM_MOD[c.trait] || SIM_MOD.Curious; c.mods.push(Object.assign({ until: W.simTime + 1.5 }, d));
       for (let i = c.mods.length - 2; i >= 0; i--) if (c.mods[i].name === d.name) c.mods.splice(i, 1); }
-    simMsgTick(c, dt);
+    simMsgTick(c, dt); simAnsTick(c, dt);
   }
+  for (const m of S.msgs || []) if (m.a == null && m.T != null && W.simTime - m.T > SIM_ANS) simIgnore(m);
 }
 // SIM-02 messages to you. A people that suspects a hand (stage 2) writes to it: every SIM_MSG sim s or so (sooner, SIM_URGENT,
 // right after a disaster strikes it). What it says reacts to what you did to it lately (W.sim.rec[id]: dn disasters, gn gifts, both
@@ -3315,8 +3316,10 @@ const SIM_LINES = {
   offer: ['We have raised a temple in your honour and burned the first grain of the harvest. Look kindly on us.', 'Our priests leave the best of the harvest on the high places for you. Tell us what you want of us.'],
   question: ['Who are you? What do you want from us?', 'Are we a story you are telling, or a test you are running?', 'Our scholars have counted {n} signs from nowhere. Why us?'],
   bargain: ['Tell us what you want. Everything has a price, even peace with the hand behind history.', 'Name your terms. We will pay for quiet seasons and good harvests.'],
-  defy: ['We know you are there. Whatever you are, we will find you.', 'We do not kneel to anyone, not even to you.'] };
-const SIM_MLAB = { plea: 'a plea', threat: 'a threat', thanks: 'thanks', quiet: 'a question', offer: 'an offering', question: 'a question', bargain: 'an offer of terms', defy: 'defiance' };
+  defy: ['We know you are there. Whatever you are, we will find you.', 'We do not kneel to anyone, not even to you.'],
+  resist: ['We have stopped listening to you. Whatever you send next, we will be ready for it.', 'You did not answer when we begged. We will not beg again.'],
+  faith: ['We did as you asked, and the seasons have been kind. We trust you.', 'Our children learn to speak to you before they learn to speak to us. Do not forget us.'] };
+const SIM_MLAB = { plea: 'a plea', threat: 'a threat', thanks: 'thanks', quiet: 'a question', offer: 'an offering', question: 'a question', bargain: 'an offer of terms', defy: 'defiance', resist: 'a warning', faith: 'words of faith' };
 const simRec = c => { const S = W.sim, R = S.rec || (S.rec = {}); return R[c.id] || (R[c.id] = { dn: 0, gn: 0, dis: null, gift: null }); };
 function simGiftName(what) { const e = EVENTS.find(e => e.id === what); if (e) return 'the ' + e.name.toLowerCase(); const d = ELEMENTS[what]; return d ? 'the ' + d.name.toLowerCase() : 'what you sent'; }
 function simVoice(c) {
@@ -3324,13 +3327,15 @@ function simVoice(c) {
   if (R.dn >= .8) return c.trait === 'Warlike' ? 'threat' : 'plea';
   if (R.gn >= .8) return 'thanks';
   if (W.simTime - (S.last == null ? -1e9 : S.last) > SIM_QUIET) return 'quiet';
+  const at = simAtt(c); if (at < 0) return 'resist'; if (at > 0) return 'faith';
   return { Devout: 'offer', Curious: 'question', Merged: 'question', Mercantile: 'bargain', Warlike: 'defy' }[c.trait] || 'question';
 }
 function simSay(c, kind) {
   const S = W.sim, R = simRec(c), k = kind || simVoice(c), dis = SIM_NOUN[R.dis] || 'the disasters';
   const t = pick(SIM_LINES[k]).replace('{dis}', dis).replace('{Dis}', dis[0].toUpperCase() + dis.slice(1)).replace('{gift}', simGiftName(R.gift)).replace('{n}', S.n);
   log('<b style="color:#a593f2">To you</b>, ' + fillT('from {civ}: ', names(c)) + '“' + esc(t) + '”', 'fate');
-  const M = S.msgs || (S.msgs = []); M.push({ y: Math.round(W.year), id: c.id, k, t }); if (M.length > SIM_MSGS) M.splice(0, M.length - SIM_MSGS);
+  const M = S.msgs || (S.msgs = []); for (const o of M) if (o.id === c.id && o.a == null) simIgnore(o);
+  M.push({ y: Math.round(W.year), id: c.id, k, t, T: W.simTime, q: S.qn = (S.qn | 0) + 1, a: null }); if (M.length > SIM_MSGS) M.splice(0, M.length - SIM_MSGS);
   const first = !((S.wrote || (S.wrote = {}))[c.id]); S.wrote[c.id] = 1;
   if (k === 'offer') { c.food = Math.max(0, c.food - 3); c.stability = Math.min(100, c.stability + 3); }
   if (k === 'plea' || k === 'threat') R.dn *= .3; if (k === 'thanks') R.gn *= .3;
@@ -3344,6 +3349,78 @@ function simMsgTick(c, dt) {
   if (N[c.id] == null) N[c.id] = W.simTime + rand(5, 30);
   if (W.simTime >= N[c.id]) { simSay(c); N[c.id] = W.simTime + SIM_MSG * rand(.6, 1.4); }
 }
+// SIM-03 answering. Each message waits SIM_ANS sim s for a reply (simPending; the Futures panel shows a button that opens them). Three
+// replies: grant what they ask (a plea, a threat or a bargain: a promise to send no disaster on them for SIM_PROMISE), command them (they
+// obey by character, SIM_OBEY, and by trust) or refuse. W.sim.tr[id] is a people's trust in you (-1..1): granting earns it, obeying a
+// command a little, refusing costs a little, ignoring (no reply in time, or a new message on top) costs more, breaking a promise costs
+// most and keeping one earns it back. Trust fades toward 0 (SIM_TRUST). Past +SIM_ATT a people trusts the hand (calm; your gifts land
+// stronger); past -SIM_ATT it resists: every event you send it is weaker (simPow) and it hides from your tools (simHide: what you place
+// in its land can be torn out). Its messages then turn to faith or warnings.
+const SIM_ANS = 120, SIM_PROMISE = 240, SIM_TRUST = 1500, SIM_ATT = .35;
+const SIM_OBEY = { Devout: .85, Mercantile: .6, Curious: .5, Merged: .4, Warlike: .2 };
+const SIM_DT = { grant: .3, obey: .1, defy: -.25, refuse: -.1, ign: -.2, broke: -.6, kept: .15 };
+const SIM_ANSW = {
+  plea: ['Promise to spare them', 'Tell them to worship you', 'Refuse them'], threat: ['Promise to spare them', 'Order them to kneel', 'Refuse them'],
+  thanks: ['Bless them', 'Ask for their worship', 'Tell them it was not for them'], quiet: ['Tell them you are here', 'Tell them to wait', 'Tell them they are alone'],
+  offer: ['Accept the offering', 'Ask for more', 'Reject it'], question: ['Answer them', 'Tell them not to ask', 'Refuse to answer'],
+  bargain: ['Accept the terms', 'Set your own terms', 'Refuse to bargain'], defy: ['Offer them peace', 'Order them to kneel', 'Defy them back'],
+  resist: ['Offer them peace', 'Order them to kneel', 'Defy them back'], faith: ['Bless them', 'Ask more of them', 'Turn away'] };
+const SIM_R = ['grant', 'command', 'refuse'], SIM_PROMS = ['plea', 'threat', 'bargain'];
+const simTr = c => (W.sim && W.sim.tr && W.sim.tr[c.id]) || 0;
+const simAtt = c => (W.sim && W.sim.att && W.sim.att[c.id]) || 0;
+function simTrust(c, d) { const S = W.sim, T = S.tr || (S.tr = {}); T[c.id] = clamp((T[c.id] || 0) + d, -1, 1); return T[c.id]; }
+// how strong a player's event lands on a people: weaker the more it resists you; gifts a little stronger where it trusts you
+function simPow(c, ev) { const t = simTr(c); if (t < 0) return Math.max(.35, 1 + t * .65); return ev && (SIM_GEN.includes(ev.id) || SIM_GIFT.includes(ev.id)) ? 1 + t * .3 : 1; }
+// a resisting people may tear out what you place in its land
+function simHide(c) {
+  if (!c || !W.sim || c.machine) return false; const t = simTr(c); if (t > -.2 || Math.random() >= clamp((-t - .2) * .9, 0, .6)) return false;
+  W.sim.hid = (W.sim.hid | 0) + 1; floater(c.x, 'hidden from your hand', '#a593f2'); toast(`The ${c.name} hide from your hand: what you placed is torn out before it takes root.`); return true;
+}
+function simPending() { const S = W.sim; if (!S || !S.msgs) return []; return S.msgs.filter(m => m.a == null && m.T != null && W.simTime - m.T <= SIM_ANS && W.civs.some(c => c.id === m.id && c.alive)); }
+function simIgnore(m) {
+  m.a = 'ign'; const c = W.civs.find(c => c.id === m.id); if (!c || !c.alive) return; simTrust(c, SIM_DT.ign);
+  const S = W.sim, I = S.igl || (S.igl = {}); if (!I[c.id]) { I[c.id] = 1; log(fillT('{Civ} wait for an answer from you that never comes. They take your silence as one.', names(c)), 'fate'); }
+}
+function simAnswer(q, r) {
+  const S = W.sim; if (!S || !SIM_R.includes(r)) return null; const m = (S.msgs || []).find(m => m.q === q && m.a == null); if (!m) return null;
+  const c = W.civs.find(c => c.id === m.id && c.alive); if (!c) return null; m.a = r; const lab = SIM_ANSW[m.k][SIM_R.indexOf(r)], nm = names(c);
+  log('<b style="color:#a593f2">You answer</b> ' + fillT('{civ}: ', nm) + '“' + esc(lab) + '.”', 'fate'); let out = r;
+  if (r === 'grant') { simTrust(c, SIM_DT.grant);
+    if (SIM_PROMS.includes(m.k)) { (S.pr || (S.pr = {}))[c.id] = W.simTime + SIM_PROMISE; log(fillT('{Civ} rejoice: the hand has promised to spare them. They will be watching whether it keeps its word.', nm), 'fate'); }
+    else { if (m.k === 'offer') c.stability = Math.min(100, c.stability + 5); if (m.k === 'question') { addTech(c, 4); S.seen[c.id] = (S.seen[c.id] || 0) + 4; } if (m.k === 'thanks' || m.k === 'faith') { c.stability = Math.min(100, c.stability + 4); c.culture = Math.min(100, c.culture + 3); }
+      log(fillT(m.k === 'question' ? 'Scholars of {civ} pore over your answer for a generation. It raises more questions than it settles.' : '{Civ} take heart: the hand behind history has heard them.', nm), 'fate'); } }
+  else if (r === 'command') { const ob = Math.random() < clamp((SIM_OBEY[c.trait] || .5) + simTr(c) * .3, .05, .95); out = ob ? 'obey' : 'defy'; simTrust(c, SIM_DT[out]);
+    if (ob) { c.mods.push({ until: W.simTime + 120, stab: 4, techMul: .97, name: 'Obeying the hand' }); log(fillT('{Civ} obey. New shrines to the hand rise in every town, and the priests grow powerful.', nm), 'fate'); }
+    else { c.stability = Math.max(0, c.stability - 3); if (c.trait === 'Warlike') c.military = Math.min(100, c.military + 5); log(fillT('{Civ} will not be ordered about by a voice from nowhere. They refuse.', nm), 'fate'); } }
+  else { simTrust(c, SIM_DT.refuse); c.stability = Math.max(0, c.stability - 3); log(fillT('{Civ} take your answer bitterly.', nm), 'fate'); }
+  m.a = out; floater(c.x, out === 'obey' ? 'they obey you' : out === 'defy' ? 'they defy you' : r === 'grant' ? 'you answered' : 'you refused them', '#a593f2');
+  simAttCheck(c); return out;
+}
+// a disaster you send on a people you promised to spare breaks your word
+function simBreak(c) { const S = W.sim, P = S.pr; if (!P || P[c.id] == null || W.simTime > P[c.id]) return; delete P[c.id]; simTrust(c, SIM_DT.broke);
+  log(fillT('You promised to spare {civ}, and still the disaster came. They will not trust your word again soon.', names(c)), 'fate'); banner('A broken promise', `The ${c.name} no longer believe you`, '#a593f2'); simAttCheck(c); }
+function simAttCheck(c) {
+  const S = W.sim, A = S.att || (S.att = {}), t = simTr(c), a = A[c.id] | 0, nm = names(c);
+  if (a <= 0 && t >= SIM_ATT) { A[c.id] = 1; log(fillT('{Civ} come to trust the hand behind history. They speak of it as a friend.', nm), 'fate'); floater(c.x, 'they trust you', '#a593f2', true); }
+  else if (a >= 0 && t <= -SIM_ATT) { A[c.id] = -1; log(fillT('{Civ} turn against the hand behind history. They hide from it, harden against it, and wait for its next blow.', nm), 'fate'); floater(c.x, 'they resist you', '#a593f2', true);
+    if (!S.resB) { S.resB = 1; banner('They hide from you', `The ${c.name} resist the hand behind history`, '#a593f2'); } }
+  else if (a > 0 && t < SIM_ATT * .5) delete A[c.id];
+  else if (a < 0 && t > -SIM_ATT * .5) { delete A[c.id]; log(fillT('{Civ} lower their guard against the hand behind history.', nm), 'fate'); }
+}
+function simAnsTick(c, dt) {
+  const S = W.sim, P = S.pr || (S.pr = {}), T = S.tr || (S.tr = {});
+  if (P[c.id] != null && W.simTime > P[c.id]) { delete P[c.id]; simTrust(c, SIM_DT.kept); log(fillT('The seasons pass and no disaster comes. {Civ} see that the hand behind history kept its word.', names(c)), 'fate'); }
+  if (T[c.id]) { T[c.id] *= Math.exp(-dt / SIM_TRUST); if (Math.abs(T[c.id]) < 1e-3) delete T[c.id]; }
+  simAttCheck(c); const a = simAtt(c);
+  if (a) { const d = a > 0 ? { stab: 3, name: 'Trust in the hand' } : { stab: -2, name: 'Hiding from the hand' }; c.mods.push(Object.assign({ until: W.simTime + 1.5 }, d));
+    for (let i = c.mods.length - 2; i >= 0; i--) if (c.mods[i].name === d.name) c.mods.splice(i, 1); if (a < 0 && c.trait === 'Warlike') c.military = Math.min(100, c.military + .02 * dt); }
+}
+function openSimAns() {
+  const P = simPending().slice(-6); if (!P.length) { closeModal(); return; }
+  openModal(`<h3 id="dlgTitle">Messages to you</h3><p>Answer them, or leave them waiting: a people you ignore stops listening to you.</p>` + P.map(m => { const c = W.civs.find(c => c.id === m.id);
+    return `<div style="border-left:3px solid ${c.color};padding:2px 0 2px 10px;margin:10px 0"><p style="margin:0 0 6px"><b>The ${esc(c.name)}</b> · ${esc(fmtYear(m.y))}: “${esc(m.t)}”</p><div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:6px;margin:0">${SIM_R.map((r, i) => `<button class="btn" type="button" data-sa="${m.q}:${r}">${esc(SIM_ANSW[m.k][i])}</button>`).join('')}</div></div>`; }).join('') + `<div class="row"><button class="btn" type="button" data-close>Leave them waiting</button></div>`);
+  $('#dialog').querySelectorAll('[data-sa]').forEach(b => b.onclick = () => { const [q, r] = b.dataset.sa.split(':'); simAnswer(+q, r); updateFutures(); openSimAns(); });
+}
 // mean suspicion of the record-keeping peoples (0 while none keeps records)
 function simMean() { const cs = alive().filter(simKeeps); return cs.length && W.sim ? cs.reduce((a, c) => a + simSus(c), 0) / cs.length : 0; }
 function sanSim(d) {
@@ -3353,7 +3430,9 @@ function sanSim(d) {
   return { n: n(d.n, 0, 1e6) | 0, k, seen: Object.fromEntries(ids(d.seen).map(([i, v]) => [i, n(v, 0, 1e5)])), st: Object.fromEntries(ids(d.st).map(([i, v]) => [i, n(v, 0, 2) | 0])), first: d.first ? 1 : 0, last: d.last == null ? null : n(d.last, -1e9, 1e12), banT: d.banT == null ? null : n(d.banT, -1e9, 1e12),
     rec: Object.fromEntries(ids(d.rec).filter(([, r]) => r && typeof r === 'object').map(([i, r]) => [i, { dn: n(r.dn, 0, 1e3), gn: n(r.gn, 0, 1e3), dis: SIM_NOUN[r.dis] ? r.dis : null, gift: typeof r.gift === 'string' && (ELEMENTS[r.gift] || EVENTS.some(e => e.id === r.gift)) ? r.gift : null }])),
     next: Object.fromEntries(ids(d.next).map(([i, v]) => [i, n(v, -1e9, 1e12)])), wrote: Object.fromEntries(ids(d.wrote).map(([i]) => [i, 1])),
-    msgs: (Array.isArray(d.msgs) ? d.msgs : []).filter(m => m && typeof m === 'object' && SIM_LINES[m.k]).slice(-SIM_MSGS).map(m => ({ y: n(m.y, -3e5, 1e6) | 0, id: n(m.id, 0, 1e9) | 0, k: m.k, t: String(m.t || '').slice(0, 200) })) };
+    msgs: (Array.isArray(d.msgs) ? d.msgs : []).filter(m => m && typeof m === 'object' && SIM_LINES[m.k]).slice(-SIM_MSGS).map(m => { const T = m.T == null ? null : n(m.T, -1e9, 1e12); return { y: n(m.y, -3e5, 1e6) | 0, id: n(m.id, 0, 1e9) | 0, k: m.k, t: String(m.t || '').slice(0, 200), T, q: n(m.q, 0, 1e9) | 0, a: T == null ? 'gone' : ['grant', 'command', 'refuse', 'obey', 'defy', 'ign', 'gone'].includes(m.a) ? m.a : null }; }),
+    qn: n(d.qn, 0, 1e9) | 0, tr: Object.fromEntries(ids(d.tr).map(([i, v]) => [i, n(v, -1, 1)])), pr: Object.fromEntries(ids(d.pr).map(([i, v]) => [i, n(v, -1e9, 1e12)])), att: Object.fromEntries(ids(d.att).map(([i, v]) => [i, Math.sign(n(v, -1, 1))]).filter(([, v]) => v)), hid: n(d.hid, 0, 1e6) | 0,
+    igl: Object.fromEntries(ids(d.igl).map(([i]) => [i, 1])), resB: d.resB ? 1 : 0 };
 }
 const SUN_LINES = ['The Sun rises a little wider and a little redder each year. The days grow hot and the noon light has turned to gold.',
   'The Sun now looks half as wide again as it did. Harvests wilt, the snows retreat up the mountains and the seas creep onto the coasts.',
@@ -6108,10 +6187,11 @@ function updateUI() {
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 function updateFutures() {
   const box = $('#futures'), F = W.fates;
-  if (F.edgeT == null) { if (!box.hidden) box.hidden = true; return; }
+  const pend = W.sim ? simPending().length : 0;
+  if (F.edgeT == null && !pend) { if (!box.hidden) box.hidden = true; return; }
   if (box.hidden) box.hidden = false;
   if (!isFS()) { const h = $('#hint'); const t = h.offsetHeight ? h.offsetTop + h.offsetHeight + 8 : 12; box.style.top = t + 'px'; } else box.style.top = '';
-  $('#futCount').textContent = F.active.length ? F.active.length + ' unfolding' : '';
+  $('#futCount').textContent = [F.active.length ? F.active.length + ' unfolding' : '', pend ? pend + (pend === 1 ? ' message' : ' messages') : ''].filter(Boolean).join(' · ');
   if (box.classList.contains('closed')) return;
   const act = new Set(F.active.map(a => a.id));
   const g = Object.keys(FATES).filter(id => !act.has(id) && !F.done.includes(id) && (F.p[id] || 0) >= .15).sort((a, b) => F.p[b] - F.p[a]).slice(0, 3);
@@ -6127,6 +6207,9 @@ function updateFutures() {
   { let sb = body.querySelector('#tbPick'); const want = W.tb && W.tb.strat == null;
     if (want && !sb) { const li = body.querySelector('li[data-f="threebody"]'); if (li) li.insertAdjacentHTML('beforeend', '<button class="btn" type="button" id="tbPick" style="margin-top:6px;width:100%">Choose the hidden strategist</button>'); }
     else if (!want && sb) sb.remove(); }
+  { let sa = body.querySelector('#simAns'); const lab = pend ? `Answer ${pend === 1 ? 'the message' : pend + ' messages'} to you` : '';
+    if (pend && !sa) { body.insertAdjacentHTML('afterbegin', '<button class="btn" type="button" id="simAns" style="margin:6px 0 2px;width:100%;border-color:#a593f2;color:#c9b8ff"></button>'); sa = body.querySelector('#simAns'); }
+    if (sa && !pend) sa.remove(); else if (sa && sa.textContent !== lab) sa.textContent = lab; }
   for (const [id, label, frac] of rows) {
     const li = body.querySelector(`li[data-f="${id}"]`); if (!li) continue;
     const fc = li.querySelector('.fc'); if (fc && fc.textContent !== label) fc.textContent = label;
@@ -6401,7 +6484,7 @@ function worldAt(clientX, clientY) { const r = cv.getBoundingClientRect(); retur
 function worldClick(wx) {
   const t = UI.tool;
   if (!t || t.kind === 'inspect') { const c = civAt(wx); if (c) selectCiv(c.id); return; }
-  if (t.kind === 'el') { const n0 = W.elements.length + W.civs.length; placeElement(t.type, wx); if (W.elements.length + W.civs.length > n0) { W.acts = (W.acts || 0) + 1; simNote('el', wx, t.type); } return; }
+  if (t.kind === 'el') { if (simHide(civAt(wx))) return; const n0 = W.elements.length + W.civs.length; placeElement(t.type, wx); if (W.elements.length + W.civs.length > n0) { W.acts = (W.acts || 0) + 1; simNote('el', wx, t.type); } return; }
   if (t.kind === 'erase') return eraseNear(wx);
   if (t.kind === 'ev') { const ev = findEvent(t.id); if (ev) applyEvent(ev, wx); else setTool(null); }
 }
@@ -6579,6 +6662,7 @@ function tipBody(t) {
   if (W.asc && (ascOf(c) > 0 || (W.asc.said[c.id] & 8))) h += row('Uploaded', ascOf(c) > 0 ? `${Math.round(ascOf(c) * 100)}% (${fmtPop(ascMinds(c))} minds in the machines)` : 'refuses the upload');
   if (ascHold(c)) h += row('Holdouts', ascHoldText(c));
   if (simKeeps(c) && W.sim && c.id in W.sim.seen) h += row('Signs counted', `${Math.round(simSeen(c))} from nowhere · ${SIM_STAGE[simStage(c)]}`);
+  if (W.sim && (simTr(c) || simAtt(c) || (W.sim.pr && W.sim.pr[c.id] != null))) { const t = simTr(c), a = simAtt(c); h += row('Toward you', `${a > 0 ? 'trust you' : a < 0 ? 'resist you' : t > .1 ? 'warming to you' : t < -.1 ? 'wary of you' : 'unsure of you'} · trust ${t >= 0 ? '+' : '−'}${Math.abs(Math.round(t * 100))}${W.sim.pr && W.sim.pr[c.id] > W.simTime ? ' · you promised to spare them' : ''}`); }
   if (silStance(c)) h += row('After the ruins', SIL_LAB[silStance(c)] + (silFear() > 0 ? '' : ' (the fear has faded)'));
   if (W.gdn && (W.gdn.on[c.id] || gdnOf(c) > 0)) h += row('Garden path', W.gdn.on[c.id] ? `${Math.round(gdnOf(c) * 100)}% of the way to a garden land` : 'left it; the cities grow back');
   { const bs = basesOf(c); if (bs.length) h += row('Off-world', bs.map(b => `${b.name} on ${BODY[b.body].name} (${fmtPop(b.pop)})`).join(', ')); }
@@ -6719,7 +6803,7 @@ function initDOM() {
   cv.addEventListener('contextmenu', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); V.hoverX = e.clientX - r.left; V.hoverY = e.clientY - r.top; showTip(true); });
   cv.addEventListener('pointercancel', e => { endPtr(e); V.drag = null; cv.style.cursor = ''; });
   cv.addEventListener('pointerleave', () => { if (!V.drag) { V.hoverX = null; showTip(); } });
-  $('#futures').addEventListener('click', e => { if (!e.target.closest('#tbPick') || !W.tb) return;
+  $('#futures').addEventListener('click', e => { if (e.target.closest('#simAns')) { openSimAns(); return; } if (!e.target.closest('#tbPick') || !W.tb) return;
     openModal(`<h3 id="dlgTitle">Choose the hidden strategist</h3><p>One people will be given a secret plan against the Hevari. No one, not even you, will learn what it is until the end.</p><div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:8px">${alive().map(c => `<button class="btn" type="button" data-tbc="${c.id}" style="border-left:3px solid ${c.color}">${esc(c.name)}</button>`).join('')}</div><div class="row"><button class="btn" type="button" data-close>Let fate decide</button></div>`);
     $('#dialog').querySelectorAll('[data-tbc]').forEach(b => b.onclick = () => { tbChoose(+b.dataset.tbc, 'you'); closeModal(); $('#futBody').dataset.k = ''; updateFutures(); }); });
   UI.fslogClosed = lsGet('aoh.fslogClosed') === '1'; $('#fslogToggle').addEventListener('click', () => toggleFsLog()); $('#seeAll').addEventListener('click', openHistory); $('#fsAll').addEventListener('click', openHistory);
@@ -6870,7 +6954,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>

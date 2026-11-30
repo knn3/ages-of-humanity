@@ -50,7 +50,7 @@ async def main():
         check('the Warlike answer a disaster with a threat', r['w'] and r['w'][1] == 'threat' and 'flood' in r['w'][2].lower(), str(r['w']))
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, c = W.civs.find(c => c.alive && c.trait === 'Curious'); return JSON.stringify({ v: A.simVoice(c), dn: +A.simRec(c).dn.toFixed(2) }); }'''))
         check('once said, the plea is not repeated without a new disaster', r['v'] != 'plea', str(r))
-        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, c = W.civs.find(c => c.alive && c.trait === 'Mercantile'); A.setTool({ kind: 'el', type: 'river' }); A.worldClick(c.x); A.setTool(null);
+        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, c = W.civs.find(c => c.alive && c.trait === 'Mercantile'); if (W.sim.tr) delete W.sim.tr[c.id]; A.setTool({ kind: 'el', type: 'river' }); A.worldClick(c.x); A.setTool(null);
           const k = A.simSay(c); return JSON.stringify({ k, t: W.sim.msgs[W.sim.msgs.length - 1].t }); }'''))
         check('a gift in their land brings thanks, naming it', r['k'] == 'thanks' and 'river' in r['t'].lower(), str(r))
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, c = W.civs.find(c => c.alive && c.trait === 'Curious'); A.simRec(c).dn = 0; A.simRec(c).gn = 0; W.sim.last = W.simTime - A.SIMMSG.SIM_QUIET - 5; return JSON.stringify({ v: A.simVoice(c) }); }'''))
