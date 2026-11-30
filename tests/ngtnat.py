@@ -11,6 +11,9 @@ RUN = r'''([seed, total]) => { const A = window.__aoh; A.newWorld(seed); let at 
   return JSON.stringify({ top: Math.max(...W.civs.map(c => c.era)), night: F.hist.filter(e => e.id === 'longnight').map(e => e.y0 + (e.y1 ? '-' + e.y1 + ':' + e.out : '…')), at,
     forecast: H.filter(e => /^<b>The Forecast\.<\/b>/.test(e.h)).length, by: N ? N.sch + ' of the ' + N.byName : null, bel: N ? Object.values(N.bel).reduce((o, v) => (o[v > 0 ? 'yes' : 'no']++, o), { yes: 0, no: 0 }) : null,
     warn: [/Half the time the Forecast/, /The Forecast's last years/, /The lights are going out/].map(re => H.filter(e => re.test(e.h)).length).join(''), wrong: H.filter(e => /proves wrong, or was heeded/.test(e.h)).length, ended: F.ended,
+    // NGT-02: archives built and standing, how the night fell (built, survived, years), the year jump, peoples relearning from archives
+    built: H.filter(e => /archive built to outlast|seal an archive under|build an archive\. Just in case/.test(e.h)).length, stand: W.elements.filter(e => e.type === 'archive').length,
+    dark: H.filter(e => /built against the night|No one built an archive against the night/.test(e.h)).map(e => (e.h.match(/last about ([\d,]+ years)/) || [])[1]), yOff: W.yOff || 0, relearn: H.filter(e => /relearn what the world forgot/.test(e.h)).length,
     saved: JSON.stringify(back.ngt ?? null) === JSON.stringify(A.serialize().ngt ?? null) }); }'''
 async def worker(b, jobs, out):
     pg = await b.new_page(viewport={'width': 1300, 'height': 850}); errs = []
