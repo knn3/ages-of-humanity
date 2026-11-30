@@ -13,6 +13,10 @@ RUN = r'''([seed, total]) => { const A = window.__aoh; A.newWorld(seed); for (le
   const when = H.filter(e => /call themselves the|found a people of their own, the|stop answering to those who still have bodies/.test(e.h)).map(e => e.y);
   return JSON.stringify({ top: Math.max(...W.civs.map(c => c.era)), br, when, branching: F.hist.filter(e => e.id === 'speciation').map(e => e.y0 + (e.y1 ? '-' + e.y1 + ':' + e.out : '…')),
     cols: (W.colonies || []).map(k => k.name + '@' + k.body + (S && S.col[k.id] ? ':' + A.speColName(k) : '')), coast: W.civs.filter(c => c.alive && A.speCoast(c) !== 0).length, ended: F.ended,
+    // SPE-02: what each living branch needs and where it gets it; trade, rivalry, shortage and war lines; colonies' air from home
+    needs: W.civs.filter(c => c.alive && A.speOf(c)).map(c => { const N = A.speNd(c), sp = N && N.s != null ? W.civs.find(x => x.id === N.s) : null; return A.SPENEED.SPE_NEED[A.speOf(c)] + ':' + c.name + (sp ? '<' + sp.name : N && N.sh > .05 ? ' short ' + Math.round(N.sh * 100) + '%' : ' own'); }),
+    trade: H.filter(e => /more than anything, and/.test(e.h)).length, rival: H.filter(e => /bid against each other/.test(e.h)).length, short: H.filter(e => /run short of/.test(e.h)).length, war: H.filter(e => /go to war with .* for their/.test(e.h)).length, ration: H.filter(e => /ration their .* again/.test(e.h)).length,
+    air: [H.filter(e => /still live on air and water/.test(e.h)).length, H.filter(e => /No air or water comes up/.test(e.h)).length],
     saved: JSON.stringify(back.spe) === JSON.stringify(A.serialize().spe) }); }'''
 async def worker(b, jobs, out):
     pg = await b.new_page(viewport={'width': 1300, 'height': 850}); errs = []
