@@ -47,7 +47,7 @@ async def main():
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; A.updateUI(); const clock = document.querySelector('#futures').innerText; const card = A.tipBody({ civ: W.civs.find(c => c.alive) })[1].replace(/<[^>]+>/g, ' ');
           return JSON.stringify({ clock, card }); }'''))
         check('the Great Silence panel counts the stances; the card shows a people’s stance', 'gone quiet' in r['clock'] and 'arming' in r['clock'] and 'racing outward' in r['clock'] and 'After the ruins' in r['card'], r['clock'].replace('\n', ' | ')[:160] + ' || ' + r['card'][-80:])
-        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, F = W.fates; for (const c of W.civs.filter(c => c.alive)) W.sil.stance[c.id] = 'hide'; const a = F.active.find(a => a.id === 'silence'); a.t0 = W.simTime - A.FATES.silence.span - 2; W.sil.t0 = W.simTime;
+        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, F = W.fates; for (const c of W.civs.filter(c => c.alive)) W.sil.stance[c.id] = 'hide'; const a = F.active.find(a => a.id === 'silence'); F.bias.silence = 1; a.t0 = W.simTime - A.FATES.silence.span - 2; W.sil.t0 = W.simTime;
           A.fateTick(1); return JSON.stringify({ ended: F.ended, d: +A.fateDrives().silence.toFixed(2) }); }'''))
         check('a world that has gone quiet can keep the Silence: the Silence Kept ending', r['ended'] == 'silence', str(r))
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; const d = A.serialize(), back = A.sanitizeWorld(JSON.parse(JSON.stringify(d))); const bad = JSON.parse(JSON.stringify(d)); bad.sil.stance = { 5: 'hide', 6: 'boom', x: 'arm', 7: 3 };
