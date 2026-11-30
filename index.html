@@ -531,6 +531,11 @@ function drawGalaxy(c2, w, h, sx, sy) {
     c2.strokeStyle = 'rgba(232,200,190,.85)'; c2.lineWidth = 1; c2.beginPath(); c2.moveTo(px - 3.2, py - 3.2); c2.lineTo(px + 3.2, py + 3.2); c2.moveTo(px + 3.2, py - 3.2); c2.lineTo(px - 3.2, py + 3.2); c2.stroke();
     c2.fillStyle = 'rgba(196,112,96,.12)'; c2.beginPath(); c2.arc(px, py, 11, 0, 6.2832); c2.fill(); c2.globalAlpha = 1;
     V.orbPicks.push({ x: px, y: py, r: 9, kind: 'deadciv', i, d: t }); }
+  // FC-01 where the greeting came from: a violet ring turning with the disc, a dashed line home to the Sun
+  if (W.fc && k > .3) { const H = W.fc.home, a = H.a + gOmega(H.r) * T, px = gx + H.r * Math.cos(a) * R, py = gy + H.r * Math.sin(a) * R, al = Math.min(1, (k - .3) / .4);
+    c2.globalAlpha = al * .55; c2.strokeStyle = '#a593f2'; c2.lineWidth = 1; c2.setLineDash([4, 5]); c2.beginPath(); c2.moveTo(px, py); c2.lineTo(sx, sy); c2.stroke(); c2.setLineDash([]);
+    c2.globalAlpha = al; c2.strokeStyle = '#c9b8ff'; c2.lineWidth = 1.5; c2.beginPath(); c2.arc(px, py, 6, 0, 6.2832); c2.stroke(); c2.fillStyle = 'rgba(165,147,242,.25)'; c2.beginPath(); c2.arc(px, py, 12, 0, 6.2832); c2.fill(); c2.globalAlpha = 1;
+    V.orbPicks.push({ x: px, y: py, r: 10, kind: 'fchome', i: 0, d: W.fc }); }
   // the Sun: a small bright point with a soft ring, so you can find home on the Orion Spur
   if (k > .3) { const a = Math.min(1, (k - .3) / .5); c2.fillStyle = `rgba(255,240,200,${a.toFixed(3)})`; c2.beginPath(); c2.arc(sx, sy, 2.6, 0, 6.2832); c2.fill(); c2.strokeStyle = `rgba(255,236,190,${(.5 * a).toFixed(3)})`; c2.lineWidth = 1; c2.beginPath(); c2.arc(sx, sy, 7, 0, 6.2832); c2.stroke(); V.orbPicks.push({ x: sx, y: sy, r: 9, kind: 'sungal', c: null, i: 0, d: null }); V.orbPicks.push({ x: gx, y: gy, r: Math.max(12, R * .05), kind: 'gcore', c: null, i: 0, d: null }); }
   c2.restore();
@@ -1642,6 +1647,7 @@ const SPECIAL = {
     const F = W.fates, f = FATES[ev.fate];
     if (F.active.some(a => a.id === ev.fate)) { toast(`${f.name} is already unfolding.`); return false; }
     if (F.done.includes(ev.fate)) { toast(`${f.name} has already passed in this cycle.`); return false; }
+    if (ev.fate === 'contact' && !fcCan()) { toast(`No one out there answers yet: ${fcWhy().join(', and ')}.`); return false; }
     return startFate(ev.fate, 'event');
   } },
   summit: { run() { const cs = alive(); if (!cs.length) return false; for (const c of cs) { c.tmpPol = { p: 'protect', until: W.simTime + 90 }; c.culture = Math.min(100, c.culture + 6); } W.pollution = Math.max(0, W.pollution - 15); log('Leaders of every people meet and agree to protect the forests, the oceans and the air.', 'nature'); V.fx.push({ type: 'leaves', x: null, r: 0, t0: V.t, dur: 7 }); return true; } },
@@ -2774,7 +2780,7 @@ function riseAgain() {
   for (const c of alive()) { const k = keepStart(c), ne = ngtStartEra(c); if (ne != null && ne > k.era) { k.era = ne; k.tech = Math.max(k.tech, 30); log(fillT(`From the archive in their land, {civ} relearn what the world forgot, and begin again in the ${ERAS[ne].name}.`, names(c)), 'world'); } c.era = k.era; c.tech = k.tech; c.pop = rand(1500, 4000) * k.popK; c.food = k.food; c.fallEra = null; c.stability = 50; c.military = 10; c.culture = 25; c.reached = { [c.era]: Math.round(W.year) }; c.threshold = false; c.nuclear = false; c.bunker = 0; c.closed = 0; c.mods = []; c.ruin = 0; c.mach = 0; c.machSaid = 0; c.aiBan = 0; c.aiNext = null; }
   if (W.grey) { W.grey.live = false; if (!W.grey.done) W.grey.done = 'fell'; }
   W.wars = []; W.mw = null; W.topEra = 0; W.thresholdNoted = false; W.pollution = 0; W.tempShift *= .3; W.sig = null; W.nukeT = null; W.acts = 0; W.lastWarT = W.simTime;
-  W.winter = null; W.pandemic = null; W.hot = { on: false, acc: 0, t0: 0, nextMig: 0 }; W.seaRise = W.seaRise || 0; W.eng = null; W.voy = null; W.asc = null; W.gdn = null; W.sil = null; W.sim = null; W.ngt = null; W.geo = null; W.occ = null; W.tb = null;
+  W.winter = null; W.pandemic = null; W.hot = { on: false, acc: 0, t0: 0, nextMig: 0 }; W.seaRise = W.seaRise || 0; W.eng = null; W.voy = null; W.asc = null; W.gdn = null; W.sil = null; W.sim = null; W.ngt = null; W.geo = null; W.fc = null; W.occ = null; W.tb = null;
   W.fates = freshFates(); W.fates.cycle = cyc; W.fates.hist = hist;
   if (dark) { W.yOff = (W.yOff || 0) + dark.L; W.year = clockYear(W.simTime) + W.yOff; log(`${fmtSpan(dark.L)} pass in darkness. ${dark.s ? 'Here and there the archives are found again, and their glass pages read.' : 'When the night lifts, no one remembers there was ever a day.'}`, 'world'); }
   const nm = (ORD[Math.min(7, cyc)] || 'next').toLowerCase();
@@ -2888,7 +2894,11 @@ const FATES = {
     end: 'The world cools by other means, and the sky is left alone.',
     stress: () => 'ecology' },
   contact: { name: 'The Invitation', span: 160,
-    drive: x => (x.edge ? .06 : 0) + .9 * clamp((x.peace - 90) / 200, 0, 1.5) * (x.edge ? 1 : 0),
+    drive: x => x.fc ? .25 + .9 * clamp((x.peace - FC_PEACE) / 200, 0, 1.5) : 0,
+    begin: () => fcBegin(), tick: (a, dt) => fcTick(a, dt), ready: () => fcShare() >= FC_YES && !W.wars.length,
+    finish: o => { if (W.fc) W.fc.out = o === 'ending' ? 'join' : W.fc.out || 'quiet'; }, endText: () => fcEndText(),
+    clock: a => { const F = W.fc, f = FATES.contact, left = clockYear(Math.max(W.simTime, a.t0 + f.span)) - clockYear(W.simTime); if (!F) return null; const v = fcVotes();
+      return [`${F.name} · ${v.yes} welcome · ${v.wary} wary · ${v.no} refuse${W.simTime - a.t0 < f.span ? ' · an answer is due in ' + fmtSpan(Math.max(1, left)) : ' · waiting for most to welcome them'}`, clamp((W.simTime - a.t0) / f.span, 0, 1)]; },
     start: 'After a long peace, a message arrives that is not a signal but a greeting, addressed to all of humanity.',
     end: 'The greeting goes quiet, as if waiting to see what humanity does next.',
     stress: () => 'boom' },
@@ -3802,6 +3812,67 @@ function sanGeo(d) {
   return { by: Object.fromEntries(ids(d.by).map(([k, v]) => [k, clamp(+v, -1e9, 1e12)])), veil: Number.isFinite(+d.veil) ? clamp(+d.veil, 0, 1) : 0, said: clamp(+d.said | 0, 0, 63), mon: Object.fromEntries(ids(d.mon).map(([k, v]) => [k, clamp(+v, -1e9, 1e12)])), snow: Number.isFinite(+d.snow) ? clamp(+d.snow, 0, 1) : 0, hold: Number.isFinite(+d.hold) ? clamp(+d.hold, 0, 1e4) : 0,
     th: Object.fromEntries(ids(d.th).map(([k]) => [k, 1])), tt: Object.fromEntries(ids(d.tt).map(([k]) => [k, 1])), deep: d.deep ? 1 : 0, done: d.done ? 1 : 0 };
 }
+// FC-01 the invitation. A galactic community (an original one, FC_NAMES) makes contact only with a world at peace that has reached
+// space: no war anywhere for FC_PEACE seconds and at least one people of Type I or more on the energy scale (fcCan; the drive is zero
+// otherwise and the event is refused). W.fc {t0, y0, by, byName, name, home {r, a}, resp {id: 1 welcome | 0 wary | -1 refuse}, said,
+// out}. Each people answers by character (FC_RESP): welcomers grow curious and calm, the wary hold back, refusers arm. The greeting
+// waits for an answer over the span: a war breaks it off (out 'war'), a world too divided to answer lets it go quiet (out 'split'),
+// and a world that holds the peace with most peoples welcoming answers it (the Among the Stars ending; FC-02 adds probation).
+const FC_PEACE = 120, FC_TYPE = 1, FC_YES = .5;
+const FC_NAMES = ['the Lantern Assembly', 'the Choir of Far Suns', 'the Long Council', 'the Concord of the Deep', 'the Gathering at Teyl', 'the Quiet Circle'];
+const FC_RESP = { Curious: [.8, .15], Mercantile: [.65, .25], Devout: [.45, .35], Warlike: [.2, .35], Merged: [.7, .25] };
+function fcPeace() { return W.wars.length ? 0 : W.simTime - (W.lastWarT || 0); }
+function fcTop() { return alive().filter(c => !c.machine).reduce((m, c) => Math.max(m, energyOf(c)), 0); }
+function fcCan() { return !W.wars.length && fcPeace() >= FC_PEACE && fcTop() >= FC_TYPE; }
+function fcWhy() { const p = fcPeace(), k = fcTop(), o = [];
+  if (W.wars.length) o.push(`${W.wars.length} ${W.wars.length === 1 ? 'war is' : 'wars are'} being fought`); else if (p < FC_PEACE) o.push(`the peace is only ${fmtSpan(Math.max(1, clockYear(W.simTime) - clockYear(W.simTime - p)))} old`);
+  if (k < FC_TYPE) o.push(`no people commands all the energy of its planet yet (best ${fmtK(k)})`); return o; }
+function fcBegin() {
+  const cs = alive().filter(c => !c.machine); if (!cs.length) return; const by = [...cs].sort((a, b) => energyOf(b) - energyOf(a) || ((b.trait === 'Curious') - (a.trait === 'Curious')))[0];
+  W.fc = { t0: W.simTime, y0: Math.round(W.year), by: by.id, byName: by.name, name: pick(FC_NAMES), home: { r: +rand(.35, .9).toFixed(3), a: +rand(0, 6.283).toFixed(3) }, resp: {}, said: 0 };
+  log(`<b>The greeting.</b> ` + fillT(`The great dishes of {civ} pick it up first: not a signal but a greeting, in every language humanity has ever broadcast. It comes from ${W.fc.name}, a community of peoples scattered across the galaxy, and it asks whether this world will join them.`, names(by)), 'fate');
+  banner('A greeting from the stars', `${W.fc.name[0].toUpperCase() + W.fc.name.slice(1)} write to all of humanity`, '#a593f2');
+  fcAnswer();
+}
+function fcPick(c) { const p = FC_RESP[c.trait] || [.5, .3], r = Math.random(); return r < p[0] ? 1 : r < p[0] + p[1] ? 0 : -1; }
+// every people that has not answered yet does so now
+function fcAnswer() {
+  const F = W.fc; if (!F) return; for (const c of alive()) { if (c.machine || F.resp[c.id] != null) continue; const v = c.id === F.by && Math.random() < .7 ? 1 : fcPick(c); F.resp[c.id] = v;
+    log(fillT(v > 0 ? (c.trait === 'Devout' ? '{Civ} hear the greeting as a blessing. Their temples ring all night, and their reply is a hymn.' : '{Civ} want to answer at once. Their schools teach the strangers’ greeting, and their scientists race to read the rest of it.')
+      : v === 0 ? '{Civ} hold back. Their councils ask who these strangers are, what they want, and what they will expect in return.'
+      : (c.trait === 'Warlike' ? '{Civ} call the greeting a scouting party. Their fleets turn their guns to the sky.' : '{Civ} want no part of it. They ask that no one answer in their name.'), names(c)), 'fate');
+    floater(c.x, v > 0 ? 'welcomes the greeting' : v === 0 ? 'wary of the strangers' : 'refuses the strangers', v > 0 ? '#c9b8ff' : v === 0 ? '#c8b48a' : '#c97a6a'); }
+}
+function fcVotes() { const F = W.fc, o = { yes: 0, wary: 0, no: 0 }; if (!F) return o; for (const c of alive()) { const v = F.resp[c.id]; if (v === 1) o.yes++; else if (v === 0) o.wary++; else if (v === -1) o.no++; } return o; }
+function fcShare() { const v = fcVotes(), n = v.yes + v.wary + v.no; return n ? v.yes / n : 0; }
+function fcTick(a, dt) {
+  const F = W.fc; if (!F) return; fcAnswer(); const f = FATES.contact;
+  for (const c of alive()) { const v = F.resp[c.id]; if (v == null || v === 0) continue; const d = v > 0 ? { stab: 2, techMul: 1.05, name: 'Answering the stars' } : { stab: -2, techMul: 1, name: 'Watching the sky' };
+    c.mods.push(Object.assign({ until: W.simTime + 1.5 }, d)); for (let i = c.mods.length - 2; i >= 0; i--) if (c.mods[i].name === d.name) c.mods.splice(i, 1); if (v < 0) c.military = Math.min(100, (c.military || 0) + dt * .05); }
+  if (!(F.said & 1) && W.simTime - a.t0 > f.span / 2) { F.said |= 1; const v = fcVotes(); log(`Half the time to answer ${esc(F.name)} is gone. ${v.yes} ${v.yes === 1 ? 'people wants' : 'peoples want'} to accept, ${v.wary} hold back and ${v.no} refuse.`, 'fate'); }
+  if (W.wars.length) { F.out = 'war'; endFate('contact', 'faded'); return; }
+  if (W.simTime - a.t0 > f.span && fcShare() < FC_YES) { F.out = 'split'; endFate('contact', 'faded'); }
+}
+function fcEndText() { const F = W.fc, nm2 = F ? F.name : 'the strangers';
+  return F && F.out === 'war' ? `War breaks out, and the greeting stops in the middle of a sentence. ${nm2[0].toUpperCase() + nm2.slice(1)} do not speak to a world that is fighting.`
+    : F && F.out === 'split' ? `Humanity cannot agree on an answer. In the end ${nm2} stop waiting, and the greeting goes quiet.` : FATES.contact.end; }
+function fcLeft() { const a = W.fates.active.find(a => a.id === 'contact'); return a && W.fc ? Math.max(1, clockYear(Math.max(W.simTime, a.t0 + FATES.contact.span)) - clockYear(W.simTime)) : null; }
+// in the sky over the people that heard it first: a slow violet beacon, the messenger
+function drawEnvoy(x0, x1) {
+  const F = W.fc; if (!F || F.out || !W.fates.active.some(a => a.id === 'contact')) return; const c = civById(F.by), x = c && c.alive ? c.x + 110 : (x0 + x1) / 2; if (x < x0 - 300 || x > x1 + 300) return;
+  const y = gy(x) - 215 + Math.sin(V.t * .6) * 8, pu = .5 + .5 * Math.sin(V.t * 1.8), px = 1 / Math.max(.05, V.s);
+  g.save(); g.strokeStyle = `rgba(165,147,242,${(.25 + .3 * pu).toFixed(3)})`; g.lineWidth = 1.2 * px;
+  for (let i = 0; i < 3; i++) { const r = 10 + ((V.t * 14 + i * 16) % 48); g.globalAlpha = 1 - r / 58; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.stroke(); }
+  g.globalAlpha = 1; g.fillStyle = '#e4dcff'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 4, y); g.lineTo(x, y + 7); g.lineTo(x - 4, y); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(165,147,242,.18)'; g.beginPath(); g.moveTo(x - 2, y + 7); g.lineTo(x + 2, y + 7); g.lineTo(x + 40, gy(x)); g.lineTo(x - 40, gy(x)); g.closePath(); g.fill(); g.restore();
+  GL.push({ x, y, r: 26, c: '165,147,242', a: .5 + .3 * pu }); V.fcDrawn = (V.fcDrawn || 0) + 1;
+}
+function sanFc(d) {
+  if (!d || typeof d !== 'object' || !Number.isFinite(+d.t0)) return null; const n = (v, a, b, def = 0) => Number.isFinite(+v) ? clamp(+v, a, b) : def;
+  return { t0: n(d.t0, -1e9, 1e12), y0: n(d.y0, -2e5, 1e6) | 0, by: n(d.by, 0, 1e9) | 0, byName: String(d.byName || '').slice(0, 20), name: FC_NAMES.includes(d.name) ? d.name : FC_NAMES[0],
+    home: { r: n(d.home && d.home.r, .2, 1, .6), a: n(d.home && d.home.a, 0, 6.3) }, resp: Object.fromEntries(Object.entries(d.resp && typeof d.resp === 'object' ? d.resp : {}).filter(([k, v]) => /^\d+$/.test(k) && [1, 0, -1].includes(v)).slice(0, 60)),
+    said: n(d.said, 0, 7) | 0, ...(['war', 'split', 'join', 'quiet'].includes(d.out) ? { out: d.out } : {}) };
+}
 const SUN_LINES = ['The Sun rises a little wider and a little redder each year. The days grow hot and the noon light has turned to gold.',
   'The Sun now looks half as wide again as it did. Harvests wilt, the snows retreat up the mountains and the seas creep onto the coasts.',
   'A swollen orange Sun fills a broad piece of the sky. Noon is a furnace; the old blue of the sky has gone to amber.',
@@ -3818,9 +3889,9 @@ function fateCtx() {
   return { share, n: cs.length, stab: avg('stability'), food: avg('food'), poll: W.pollution, temp: W.tempShift, wars: mwWarCount(),
     nuked: W.nukeT != null && W.simTime - W.nukeT < 90, ai: W.fates.ai || 0, sig: !!(W.sig && W.sig.era >= 10 && W.simTime - W.sig.t < 400),
     mach: cs.reduce((a, c) => Math.max(a, c.mach || 0), 0), machAvg: avg('mach') || 0,
-    since: W.simTime - W.fates.edgeT, top: maxEra(), edge: cs.filter(c => c.era > FUTURE).length, acts: W.acts || 0, sus: simMean(), br: speCount(), peace: W.simTime - (W.lastWarT || 0), green };
+    since: W.simTime - W.fates.edgeT, top: maxEra(), edge: cs.filter(c => c.era > FUTURE).length, acts: W.acts || 0, sus: simMean(), br: speCount(), peace: W.simTime - (W.lastWarT || 0), fc: fcCan(), green };
 }
-function fateDrives() { const x = fateCtx(), out = {}; for (const id in FATES) out[id] = Math.max(0, FATES[id].drive(x)); return W.sil ? silShift(out) : out; }
+function fateDrives() { const x = fateCtx(), out = {}; for (const id in FATES) out[id] = Math.max(0, FATES[id].drive(x)); const o = W.sil ? silShift(out) : out; if (!x.fc && !W.fates.active.some(a => a.id === 'contact')) o.contact = 0; return o; }
 function fateTick(dt) {
   const F = W.fates; if (F.edgeT == null || !alive().length || W.care) return;
   const d = fateDrives(), act = new Set(F.active.map(a => a.id));
@@ -3829,7 +3900,7 @@ function fateTick(dt) {
     const p = F.p[id] || 0, r = d[id] * (F.bias[id] || 1) * FATE_RATE;
     F.p[id] = +Math.max(0, p + (r > 0.0004 ? r : -.004) * dt).toFixed(5);
   }
-  for (const a of F.active) if (FATES[a.id].tick) FATES[a.id].tick(a, dt);
+  for (const a of [...F.active]) if (FATES[a.id].tick && F.active.includes(a)) FATES[a.id].tick(a, dt);
   // while the grey spreads (AGI-06), no future ends or fades: the world waits to see how it turns out
   if (!greyOn()) for (const a of [...F.active]) { if (FATES[a.id].manual || (a.id === 'agi' && W.mw && !W.mw.done)) continue; if (a.id === 'wandering' && W.voy) continue; const age = W.simTime - a.t0, sp = FATES[a.id].span, rd = FATES[a.id].ready; if (age > sp && !F.ended && (rd ? rd() : d[a.id] * (F.bias[a.id] || 1) >= .62)) { if (FATES[a.id].launch) FATES[a.id].launch(a); else endFate(a.id, 'ending'); } else if ((!rd && age > sp && d[a.id] < .25) || age > sp * 2) endFate(a.id, 'faded'); }
   if (F.active.length >= FATE_MAX || W.simTime - F.lastStart < FATE_GAP || (W.voy && !W.voy.done)) return;
@@ -4521,6 +4592,7 @@ function crisisMeta() {
   if (W.seaRise > 1) out.push(`seas +${Math.round(W.seaRise * 2)} m`);
   if (W.pandemic) out.push('<span class="doom">engineered plague</span>');
   if (geoVeil() > .02) out.push(`sky dimmed −${geoCool().toFixed(1)} °C`);
+  if (fcLeft() != null) out.push(`answer to the stars due in ${fmtSpan(fcLeft())}`);
   if (geoSnow() > .05) out.push(`<span class="doom">ice spreading: ${Math.round(geoSnow() * 100)}% to the equator</span>`);
   if (ngtLeft() != null) out.push(`<span class="doom">dark age forecast: ${fmtSpan(ngtLeft())}</span>`);
   if (greyOn()) out.push(`<span class="doom">grey spread: ${Math.round(W.grey.share * 100)}% of the land</span>`);
@@ -5381,7 +5453,7 @@ function drawWorld(o, x0, x1) {
     if (a > .02) { const gy0 = gy(c.x), gr = o.createLinearGradient(0, gy0 - 260, 0, gy0 + 10); gr.addColorStop(0, 'rgba(122,104,78,0)'); gr.addColorStop(.6, `rgba(122,104,78,${(a * .3).toFixed(3)})`); gr.addColorStop(1, `rgba(110,96,72,${(a * .5).toFixed(3)})`); o.fillStyle = gr; o.fillRect(c.l, gy0 - 260, c.r - c.l, 270); }
   }
   drawOcc(x0, x1); drawRes(x0, x1); drawOccSt(x0, x1); drawOccEnd(x0, x1);
-  drawEngines(x0, x1, sea); drawSeams(x0, x1); drawOceanTowns(x0, x1); drawTradeArcs(x0, x1); drawSpray(x0, x1); drawSnowCover(x0, x1);
+  drawEngines(x0, x1, sea); drawSeams(x0, x1); drawOceanTowns(x0, x1); drawTradeArcs(x0, x1); drawSpray(x0, x1); drawSnowCover(x0, x1); drawEnvoy(x0, x1);
   drawBirds(x0, x1);
   for (const w of W.wars) drawWar(w, x0, x1);
   if (W.tradeUntil > W.simTime) {
@@ -6358,6 +6430,8 @@ function infoContent(key) {
   }
   if (key.startsWith('ev:')) {
     const ev = findEvent(key.slice(3)); if (!ev) return null;
+    if (ev.special === 'fate' && ev.fate === 'contact') { const F = W.fates, st = F.active.some(a => a.id === 'contact') ? 'unfolding now' : F.done.includes('contact') ? 'already passed in this cycle' : fcCan() ? 'ready: the conditions are met' : 'not yet: ' + fcWhy().join(', and ');
+      return [ev.name, `<p>A community of peoples across the galaxy greets humanity, but only a world at peace that has reached space. ${esc(FATES.contact.start)}</p>` + row('Needs', `no war anywhere for ${fmtSpan(Math.max(1, clockYear(W.simTime) - clockYear(W.simTime - FC_PEACE)))}, and a people of Type I or more`) + row('Happens', 'once per cycle, whether you start it or it builds up on its own') + row('Now', st)]; }
     if (ev.special === 'fate') { const F = W.fates, id = ev.fate, st = F.active.some(a => a.id === id) ? 'unfolding now' : F.done.includes(id) ? 'already passed in this cycle' : 'not begun'; return [ev.name, `<p>Starts <b>${esc(FATES[id].name)}</b> at once. ${esc(FATES[id].start)}</p>` + row('Needs', 'a people in the Planetary Age') + row('Happens', 'once per cycle, whether you start it or it builds up on its own') + row('Now', st)]; }
     let h = `<p>${esc(ev.custom ? 'Your event.' + (ev.text ? ' ' + ev.text.replace(/\{Civ\}/g, 'A people') : '') : EVINFO[ev.id] || ev.sub || '')}</p>`;
     h += row('Strikes', ev.scope === 'global' ? 'the whole world, at once' : ev.scope === 'target' ? 'one people you click' : ev.r ? 'where you click' : 'the land you click');
@@ -6815,7 +6889,7 @@ function sanitizeWorld(d) {
   { const G0 = d.gdn && typeof d.gdn === 'object' ? d.gdn : null, nm = (o, a, b) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^\d+$/.test(k) && Number.isFinite(+v)).slice(0, 60).map(([k, v]) => [k, clamp(+v, a, b)]));
     w.gdn = G0 ? { on: Object.fromEntries(Object.entries(nm(G0.on, 0, 1)).filter(([k, v]) => v > 0).map(([k]) => [k, 1])), k: nm(G0.k, 0, 1), said: Object.fromEntries(Object.entries(nm(G0.said, 0, 7)).map(([k, v]) => [k, v | 0])), hold: Number.isFinite(+G0.hold) ? clamp(+G0.hold, 0, 1e4) : 0, top: Number.isFinite(+G0.top) ? clamp(+G0.top, 0, 1e13) : 0, end: sanGdnEnd(G0.end) } : null; }
   w.sil = sanSil(d.sil);
-  w.sim = sanSim(d.sim); w.spe = sanSpe(d.spe); w.ngt = sanNgt(d.ngt); w.geo = sanGeo(d.geo); w.yOff = Number.isFinite(+d.yOff) ? clamp(+d.yOff, 0, 3e5) : 0;
+  w.sim = sanSim(d.sim); w.spe = sanSpe(d.spe); w.ngt = sanNgt(d.ngt); w.geo = sanGeo(d.geo); w.fc = sanFc(d.fc); w.yOff = Number.isFinite(+d.yOff) ? clamp(+d.yOff, 0, 3e5) : 0;
   w.voy = d.voy && typeof d.voy === 'object' && Number.isFinite(+d.voy.t0) ? { t0: n(d.voy.t0, -1e9, 1e12), y0: n(d.voy.y0, -2e5, 1e6) | 0, said: n(d.voy.said, 0, 511) | 0, done: !!d.voy.done, out: ['arrive', 'lost'].includes(d.voy.out) ? d.voy.out : null, dest: n(d.voy.dest, 0, NEWSUN.length - 1) | 0, t1: d.voy.t1 != null && Number.isFinite(+d.voy.t1) ? n(d.voy.t1, -1e9, 1e12) : null, jup: d.voy.jup && typeof d.voy.jup === 'object' ? { wars: n(d.voy.jup.wars, 0, 99) | 0, out: ['clear', 'scarred'].includes(d.voy.jup.out) ? d.voy.jup.out : null } : null } : null;
   w.sun = d.sun && typeof d.sun === 'object' ? { k: n(d.sun.k, 0, 1), said: n(d.sun.said, 0, 15) | 0 } : { k: 0, said: 0 };
   w.stars = (Array.isArray(d.stars) ? d.stars : []).filter(x => x && XSTARS[x.star]).slice(0, 60).map(x => ({ star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, name: String(x.name || 'Ship').slice(0, 24), pop: n(x.pop, 0, 1e10), t0: n(x.t0, -2e5, 1e6) | 0, forgot: !!x.forgot, log: sanVlog(x.log, null), sid: x.sid != null && Number.isFinite(+x.sid) ? n(x.sid, 0, 1e9) | 0 : null, world: typeof x.world === 'string' && x.world ? String(x.world).slice(0, 28) : WORLDN[(n(x.star, 0, 99) | 0) * 7 % WORLDN.length], ...sanFrom(x), ...(x.hev ? { hev: 1 } : {}), ...(x.freed ? { freed: 1 } : {}), ...(x.ark ? { ark: 1 } : {}) }));
@@ -6914,6 +6988,7 @@ function spaceTipLive(q) {
   if (q.kind === 'voyage') return (W.ships || []).includes(q.d) && galK() > .3;
   if (q.kind === 'starcol') return (W.stars || []).includes(q.d) && galK() > .3;
   if (q.kind === 'deadciv') return !!W.sil && W.sil.sites.includes(q.d) && galK() > .3;
+  if (q.kind === 'fchome') return !!W.fc && galK() > .3;
   if (q.kind === 'sungal' || q.kind === 'gcore') return galK() > .3;
   if (q.kind === 'cylinder' && !(W.megas || [])[q.i]) return false;
   return sysK() < .3 && (!q.c || q.c.alive);
@@ -6959,6 +7034,7 @@ const ORB_INFO = {
 function orbitTipBody(q) {
   const row = (l, v) => `<span><b>${esc(l)}:</b> ${esc(v)}</span>`, I = ORB_INFO[q.kind] || ['Object in orbit', ''], c = q.c;
   if (q.kind === 'claim') { const r = q.d, E = ELEMENTS[r.type]; return [esc(E.name) + (c ? ` · <span style="color:${c.color}">${esc(c.name)}</span>` : ''), `<span>${esc(E.sub)}.</span>` + row('Where', SPACE_BODY[E.space]) + row('Mined by', c ? 'the ' + c.name : 'no one yet: peoples from the Planetary Age on can take it')]; }
+  if (q.kind === 'fchome') { const F = W.fc, v = fcVotes(); return [esc(F.name[0].toUpperCase() + F.name.slice(1)), `<span>Where the greeting came from</span>` + row('Who', 'a community of peoples scattered across the galaxy') + row('Greeting heard', fmtYear(F.y0) + (F.byName ? ' by the ' + F.byName : '')) + row('Answers', `${v.yes} welcome, ${v.wary} wary, ${v.no} refuse`) + row('Now', F.out === 'join' ? 'humanity has joined them' : F.out === 'war' ? 'silent since a war broke out' : F.out === 'split' ? 'silent: humanity never agreed on an answer' : F.out === 'quiet' ? 'silent' : 'waiting for an answer')]; }
   if (q.kind === 'deadciv') { const t = q.d, K = silKind(t); return [esc(t.name[0].toUpperCase() + t.name.slice(1)), `<span>${esc(K[2])}</span>` + row('What is left', K[1]) + row('Dead for', t.dead + ' million years') + row('Found', fmtYear(W.sil.y) + (W.sil.byName ? ' by the astronomers of the ' + W.sil.byName : '')) + row('Where', (Math.round(t.r * 50) * 1000).toLocaleString('en-US') + ' light years from the centre of the galaxy')]; }
   if (q.kind === 'starcol') { const st = q.d; return [esc(XSTARS[st.star][0]) + (c ? ` · <span style="color:${c.color}">${esc(c.name)}</span>` : ''), `<span>${esc(I[1])}</span>` + row('Distance', starLy(st.star)) + row('Founded by', 'the crew of the ' + st.name + (st.from != null ? ', sent from ' + (st.fromW || XSTARS[st.from][0]) : c ? ', sent by the ' + c.name : '')) + row('Settled', fmtYear(st.t0)) + row('People', fmtPop(st.pop)) + (st.world ? row('World', st.world + ' (left click to see it)') : '')]; }
   if (q.kind === 'voyage') { const sh = q.d, f = clamp((W.simTime - sh.t0) / sh.dur, 0, 1), col = sh.hev ? CLI_COL : c ? c.color : '#c9a27c', c0 = sh.crew0 || 1e5;
@@ -7335,7 +7411,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { geoSnowTick, geoSnow, geoSnowCool, GEO2: { GEO_TIP, GEO_SNOW_T, GEO_SNOW_RATE, GEO_MELT, GEO_SNOW_COOL, GEO_THAW_AT, GEO_THAW, GEO_HOLD, GEO_QUIT }, geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { fcCan, fcWhy, fcPeace, fcTop, fcBegin, fcPick, fcAnswer, fcVotes, fcShare, fcTick, fcEndText, fcLeft, drawEnvoy, sanFc, FC: { FC_PEACE, FC_TYPE, FC_YES, FC_NAMES, FC_RESP }, geoSnowTick, geoSnow, geoSnowCool, GEO2: { GEO_TIP, GEO_SNOW_T, GEO_SNOW_RATE, GEO_MELT, GEO_SNOW_COOL, GEO_THAW_AT, GEO_THAW, GEO_HOLD, GEO_QUIT }, geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>
