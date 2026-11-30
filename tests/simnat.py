@@ -29,6 +29,9 @@ RUN = r'''([seed, every, total, reply]) => { const A = window.__aoh; A.newWorld(
     // SIM-03: replies by kind, trust and attitude per people, tools torn out, promises broken and kept
     ans: S && S.msgs ? S.msgs.reduce((o, m) => (o[m.a || 'open'] = (o[m.a || 'open'] || 0) + 1, o), {}) : {}, tr: keep.map(c => c.trait.slice(0, 3) + ':' + Math.round(A.simTr(c) * 100) + (A.simAtt(c) > 0 ? '+' : A.simAtt(c) < 0 ? '-' : '')), hid: S ? S.hid | 0 : 0,
     broke: cnt(/You promised to spare/), kept: cnt(/kept its word/), resist: cnt(/turn against the hand/), trust: cnt(/come to trust the hand/), silent: cnt(/silence as one/),
+    // SIM-04: sides at the glass, both progresses, and whether the ending's code loads back as this world
+    sides: S && S.out ? Object.values(S.out).reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {}) : {}, bp: S ? +(S.bp || 0).toFixed(2) : 0, sp: S ? +(S.sp || 0).toFixed(2) : 0,
+    code: ['simulation', 'saved'].includes(F.ended) ? (() => { try { return Math.round(A.sanitizeWorld(A.parseCode(A.simCode()).world).year) === Math.round(w.year); } catch (e) { return 'bad'; } })() : null,
     saved: JSON.stringify(back.sim) === JSON.stringify(A.serialize().sim) }); }'''
 async def worker(b, jobs, out):
     pg = await b.new_page(viewport={'width': 1300, 'height': 850}); errs = []
