@@ -22,6 +22,8 @@ RUN = r'''([seed, every, total]) => { const A = window.__aoh; A.newWorld(seed); 
   return JSON.stringify({ tries, n: S ? S.n : 0, k: S ? S.k : null, keep: keep.length, st: keep.map(c => c.trait.slice(0, 3) + ':' + A.simStage(c) + ':' + Math.round(A.simSeen(c))), mean: +A.simMean().toFixed(2), firstHand,
     pat: cnt(/keep a strange list/), hand: cnt(/suspect a hand behind history\.|a god moves their history|someone is meddling/), fade: cnt(/talk of a hand behind history fades/),
     watcher: F.hist.filter(e => e.id === 'simulation').map(e => e.y0 + (e.y1 ? '-' + e.y1 + ':' + e.out : '…')), ended: F.ended, top: Math.max(...w.civs.map(c => c.era)),
+    // SIM-02: messages written to you, by kind (kept list) and in the chronicle; pleas that name a disaster; banners
+    said: cnt(/^<b[^>]*>To you<\/b>/), kinds: S && S.msgs ? S.msgs.reduce((o, m) => (o[m.k] = (o[m.k] || 0) + 1, o), {}) : {}, named: S && S.msgs ? S.msgs.filter(m => m.k === 'plea' || m.k === 'threat').filter(m => /the (floods|droughts|cold|fire|earthquakes|plagues|fires|locusts|comets|storms|dying|poisoned|strikes|failing|falling)/.test(m.t)).length : 0,
     saved: JSON.stringify(back.sim) === JSON.stringify(A.serialize().sim) }); }'''
 async def worker(b, jobs, out):
     pg = await b.new_page(viewport={'width': 1300, 'height': 850}); errs = []

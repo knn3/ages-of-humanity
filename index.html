@@ -1539,7 +1539,7 @@ function affected(ev, x) {
 }
 function applyEvent(ev, x, opts = {}) {
   const r = applyEvent0(ev, x, opts);
-  if (r && !opts.random && !opts.rule && !opts.fate && W) { W.acts = (W.acts || 0) + 1; simNote(simKind(ev), ev.scope === 'global' ? null : x); }
+  if (r && !opts.random && !opts.rule && !opts.fate && W) { W.acts = (W.acts || 0) + 1; simNote(simKind(ev), ev.scope === 'global' ? null : x, ev.id); }
   return r;
 }
 function applyEvent0(ev, x, opts) {
@@ -3264,7 +3264,7 @@ const SIM_KIND = { dis: ['disaster', 'disasters'], gen: ['genius', 'geniuses'], 
 const SIM_STAGE = ['counting the signs', 'see a pattern in the signs', 'suspect a hand behind history'];
 // by character, what suspecting a hand does to a people
 const SIM_MOD = { Devout: { stab: 4, name: 'A god behind history' }, Curious: { techMul: 1.05, name: 'Hunting the hand' }, Merged: { techMul: 1.05, name: 'Hunting the hand' }, Mercantile: { stab: -2, name: 'Fear of the hand' }, Warlike: { stab: -3, name: 'Fear of the hand' } };
-const simFresh = () => ({ n: 0, k: { dis: 0, gen: 0, el: 0, odd: 0 }, seen: {}, st: {}, first: 0 });
+const simFresh = () => ({ n: 0, k: { dis: 0, gen: 0, el: 0, odd: 0 }, seen: {}, st: {}, first: 0, last: null, banT: null, rec: {}, next: {}, wrote: {}, msgs: [] });
 const simKind = ev => SIM_GEN.includes(ev.id) ? 'gen' : (ev.cat === 'Nature' || ev.cat === 'Space' || SIM_BAD.includes(ev.id)) ? 'dis' : 'odd';
 const simKeeps = c => !c.machine && c.era >= SIM_ERA;
 const simSeen = c => (W.sim && W.sim.seen[c.id]) || 0;
@@ -3272,11 +3272,13 @@ const simSus = c => clamp(simSeen(c) / SIM_HAND, 0, 1);
 const simStage = c => (W.sim && W.sim.st[c.id]) || 0;
 // first time a people keeps records: it reads back through its archives
 function simArch(c) { const S = W.sim; if (!(c.id in S.seen)) S.seen[c.id] = SIM_ARCH * S.n * (SIM_TRAIT[c.trait] || 1); }
-function simNote(kind, x) {
-  if (!W) return; const S = W.sim || (W.sim = simFresh());
+function simNote(kind, x, what) {
+  if (!W) return; const S = W.sim || (W.sim = simFresh()); S.last = W.simTime;
   for (const c of alive()) { if (!simKeeps(c)) continue; simArch(c);
     const near = x == null || (x >= c.l && x <= c.r) ? 1 : SIM_FAR;
-    S.seen[c.id] += near * (SIM_TRAIT[c.trait] || 1); }
+    S.seen[c.id] += near * (SIM_TRAIT[c.trait] || 1);
+    if (near === 1 && what) { const R = simRec(c); if (kind === 'dis') { R.dn++; R.dis = what; if (simStage(c) >= 2) { const N = S.next || (S.next = {}); N[c.id] = Math.min(N[c.id] == null ? 1e12 : N[c.id], W.simTime + rand(2, SIM_URGENT * .2)); } }
+      else if (kind === 'gen' || kind === 'el' || SIM_GIFT.includes(what)) { R.gn++; R.gift = what; } } }
   S.n++; S.k[kind] = (S.k[kind] || 0) + 1;
 }
 function simList() { const S = W.sim, o = []; for (const k in SIM_KIND) if (S.k[k]) o.push(`${S.k[k]} ${SIM_KIND[k][S.k[k] === 1 ? 0 : 1]}`); return o.length > 1 ? o.slice(0, -1).join(', ') + ' and ' + o[o.length - 1] : o[0] || 'nothing'; }
@@ -3289,11 +3291,58 @@ function simTick(dt) {
     if ((S.st[c.id] | 0) < 2 && v >= SIM_HAND) { S.st[c.id] = 2;
       log(fillT(c.trait === 'Devout' ? '{Civ} come to believe that a god moves their history by hand: the floods, the prophets and the sudden gifts are all its doing.' : c.trait === 'Warlike' ? '{Civ} suspect that someone is meddling with the world. Their generals ask who, and how to fight back.' : '{Civ} suspect a hand behind history. Too many disasters, geniuses and strange gifts have come from nowhere to be chance.', m), 'world');
       floater(c.x, 'a hand behind history?', '#a593f2', true);
-      if (!S.first) { S.first = 1; banner('A hand behind history', fillT('{Civ} suspect someone is watching', m), '#a593f2'); } }
+      if (!S.first) { S.first = 1; banner('A hand behind history', `The ${c.name} suspect someone is watching`, '#a593f2'); } }
     if (st === 2 && v < SIM_HAND * .5) { S.st[c.id] = 1; log(fillT('The talk of a hand behind history fades in {civ}. The world has been quiet for a long time.', m), 'world'); }
     if ((S.st[c.id] | 0) >= 2) { const d = SIM_MOD[c.trait] || SIM_MOD.Curious; c.mods.push(Object.assign({ until: W.simTime + 1.5 }, d));
       for (let i = c.mods.length - 2; i >= 0; i--) if (c.mods[i].name === d.name) c.mods.splice(i, 1); }
+    simMsgTick(c, dt);
   }
+}
+// SIM-02 messages to you. A people that suspects a hand (stage 2) writes to it: every SIM_MSG sim s or so (sooner, SIM_URGENT,
+// right after a disaster strikes it). What it says reacts to what you did to it lately (W.sim.rec[id]: dn disasters, gn gifts, both
+// fading over SIM_REC; the last of each by name): pleas to stop that disaster (the Warlike threaten instead), thanks for a gift, "are you
+// still there?" after SIM_QUIET without a sign, or else its character's voice: Devout offerings (cost food, bring calm), Curious and
+// Merged questions, Mercantile bargains, Warlike defiance. Each message is a chronicle line addressed to you and kept in W.sim.msgs
+// (for SIM-03 replies); a people's first message, and pleas, also show as a banner (at most one every SIM_BAN).
+const SIM_MSG = 150, SIM_URGENT = 30, SIM_REC = 150, SIM_QUIET = 300, SIM_BAN = 90, SIM_MSGS = 40;
+const SIM_GIFT = ['golden', 'rebirth', 'greenrev', 'peace', 'trade', 'replant', 'rewild', 'summit'];
+const SIM_NOUN = { drought: 'the droughts', flood: 'the floods', iceage: 'the cold', volcano: 'the fire mountains', quake: 'the earthquakes', meteor: 'the falling stars', plague: 'the plagues', wildfire: 'the fires', locusts: 'the locusts', extinction: 'the dying of the animals', oilspill: 'the poisoned seas', flare: 'the storms from the Sun', cstrike: 'the strikes on our colonies', lsfail: 'the failing air in our colonies', debris: 'the falling wreckage', comet: 'the comets', supervolcano: 'the great eruption', asteroid: 'the killer stone', bioplague: 'the made plagues' };
+const SIM_LINES = {
+  plea: ['Whoever you are: stop {dis}. We have done nothing to deserve them.', '{Dis} again. If you can hear us, let them end.', 'We will do whatever you ask. Only stop {dis}.'],
+  threat: ['We know it was you who sent {dis}. Strike us again and we will learn how to strike back.', 'Send {dis} if you like. We are still here, and we are looking for you.'],
+  thanks: ['If {gift} was your gift, thank you. We would not refuse another.', 'We have seen what you gave us: {gift}. We are grateful, whoever you are.'],
+  quiet: ['You have been quiet for a long time. Are you still there?', 'Nothing has come from nowhere for years. Have you left us, or are you only watching?'],
+  offer: ['We have raised a temple in your honour and burned the first grain of the harvest. Look kindly on us.', 'Our priests leave the best of the harvest on the high places for you. Tell us what you want of us.'],
+  question: ['Who are you? What do you want from us?', 'Are we a story you are telling, or a test you are running?', 'Our scholars have counted {n} signs from nowhere. Why us?'],
+  bargain: ['Tell us what you want. Everything has a price, even peace with the hand behind history.', 'Name your terms. We will pay for quiet seasons and good harvests.'],
+  defy: ['We know you are there. Whatever you are, we will find you.', 'We do not kneel to anyone, not even to you.'] };
+const SIM_MLAB = { plea: 'a plea', threat: 'a threat', thanks: 'thanks', quiet: 'a question', offer: 'an offering', question: 'a question', bargain: 'an offer of terms', defy: 'defiance' };
+const simRec = c => { const S = W.sim, R = S.rec || (S.rec = {}); return R[c.id] || (R[c.id] = { dn: 0, gn: 0, dis: null, gift: null }); };
+function simGiftName(what) { const e = EVENTS.find(e => e.id === what); if (e) return 'the ' + e.name.toLowerCase(); const d = ELEMENTS[what]; return d ? 'the ' + d.name.toLowerCase() : 'what you sent'; }
+function simVoice(c) {
+  const S = W.sim, R = simRec(c);
+  if (R.dn >= .8) return c.trait === 'Warlike' ? 'threat' : 'plea';
+  if (R.gn >= .8) return 'thanks';
+  if (W.simTime - (S.last == null ? -1e9 : S.last) > SIM_QUIET) return 'quiet';
+  return { Devout: 'offer', Curious: 'question', Merged: 'question', Mercantile: 'bargain', Warlike: 'defy' }[c.trait] || 'question';
+}
+function simSay(c, kind) {
+  const S = W.sim, R = simRec(c), k = kind || simVoice(c), dis = SIM_NOUN[R.dis] || 'the disasters';
+  const t = pick(SIM_LINES[k]).replace('{dis}', dis).replace('{Dis}', dis[0].toUpperCase() + dis.slice(1)).replace('{gift}', simGiftName(R.gift)).replace('{n}', S.n);
+  log('<b style="color:#a593f2">To you</b>, ' + fillT('from {civ}: ', names(c)) + '“' + esc(t) + '”', 'fate');
+  const M = S.msgs || (S.msgs = []); M.push({ y: Math.round(W.year), id: c.id, k, t }); if (M.length > SIM_MSGS) M.splice(0, M.length - SIM_MSGS);
+  const first = !((S.wrote || (S.wrote = {}))[c.id]); S.wrote[c.id] = 1;
+  if (k === 'offer') { c.food = Math.max(0, c.food - 3); c.stability = Math.min(100, c.stability + 3); }
+  if (k === 'plea' || k === 'threat') R.dn *= .3; if (k === 'thanks') R.gn *= .3;
+  floater(c.x, SIM_MLAB[k] + ' to you', '#a593f2');
+  if ((first || k === 'plea' || k === 'threat') && W.simTime - (S.banT == null ? -1e9 : S.banT) >= SIM_BAN) { S.banT = W.simTime; banner(first ? 'A message to you' : 'They are begging you', `The ${c.name}: “` + (t.length > 64 ? t.slice(0, 62) + '…' : t) + '”', '#a593f2'); }
+  return k;
+}
+function simMsgTick(c, dt) {
+  const S = W.sim, R = simRec(c), N = S.next || (S.next = {}), f = Math.exp(-dt / SIM_REC); R.dn *= f; R.gn *= f;
+  if (simStage(c) < 2) { delete N[c.id]; return; }
+  if (N[c.id] == null) N[c.id] = W.simTime + rand(5, 30);
+  if (W.simTime >= N[c.id]) { simSay(c); N[c.id] = W.simTime + SIM_MSG * rand(.6, 1.4); }
 }
 // mean suspicion of the record-keeping peoples (0 while none keeps records)
 function simMean() { const cs = alive().filter(simKeeps); return cs.length && W.sim ? cs.reduce((a, c) => a + simSus(c), 0) / cs.length : 0; }
@@ -3301,7 +3350,10 @@ function sanSim(d) {
   if (!d || typeof d !== 'object') return null;
   const n = (v, a, b, def = 0) => Number.isFinite(+v) ? clamp(+v, a, b) : def, ids = o => Object.entries(o && typeof o === 'object' ? o : {}).filter(([k]) => /^\d+$/.test(k)).slice(0, 80);
   const k = {}; for (const x in SIM_KIND) k[x] = n(d.k && d.k[x], 0, 1e6) | 0;
-  return { n: n(d.n, 0, 1e6) | 0, k, seen: Object.fromEntries(ids(d.seen).map(([i, v]) => [i, n(v, 0, 1e5)])), st: Object.fromEntries(ids(d.st).map(([i, v]) => [i, n(v, 0, 2) | 0])), first: d.first ? 1 : 0 };
+  return { n: n(d.n, 0, 1e6) | 0, k, seen: Object.fromEntries(ids(d.seen).map(([i, v]) => [i, n(v, 0, 1e5)])), st: Object.fromEntries(ids(d.st).map(([i, v]) => [i, n(v, 0, 2) | 0])), first: d.first ? 1 : 0, last: d.last == null ? null : n(d.last, -1e9, 1e12), banT: d.banT == null ? null : n(d.banT, -1e9, 1e12),
+    rec: Object.fromEntries(ids(d.rec).filter(([, r]) => r && typeof r === 'object').map(([i, r]) => [i, { dn: n(r.dn, 0, 1e3), gn: n(r.gn, 0, 1e3), dis: SIM_NOUN[r.dis] ? r.dis : null, gift: typeof r.gift === 'string' && (ELEMENTS[r.gift] || EVENTS.some(e => e.id === r.gift)) ? r.gift : null }])),
+    next: Object.fromEntries(ids(d.next).map(([i, v]) => [i, n(v, -1e9, 1e12)])), wrote: Object.fromEntries(ids(d.wrote).map(([i]) => [i, 1])),
+    msgs: (Array.isArray(d.msgs) ? d.msgs : []).filter(m => m && typeof m === 'object' && SIM_LINES[m.k]).slice(-SIM_MSGS).map(m => ({ y: n(m.y, -3e5, 1e6) | 0, id: n(m.id, 0, 1e9) | 0, k: m.k, t: String(m.t || '').slice(0, 200) })) };
 }
 const SUN_LINES = ['The Sun rises a little wider and a little redder each year. The days grow hot and the noon light has turned to gold.',
   'The Sun now looks half as wide again as it did. Harvests wilt, the snows retreat up the mountains and the seas creep onto the coasts.',
@@ -6349,7 +6401,7 @@ function worldAt(clientX, clientY) { const r = cv.getBoundingClientRect(); retur
 function worldClick(wx) {
   const t = UI.tool;
   if (!t || t.kind === 'inspect') { const c = civAt(wx); if (c) selectCiv(c.id); return; }
-  if (t.kind === 'el') { const n0 = W.elements.length + W.civs.length; placeElement(t.type, wx); if (W.elements.length + W.civs.length > n0) { W.acts = (W.acts || 0) + 1; simNote('el', wx); } return; }
+  if (t.kind === 'el') { const n0 = W.elements.length + W.civs.length; placeElement(t.type, wx); if (W.elements.length + W.civs.length > n0) { W.acts = (W.acts || 0) + 1; simNote('el', wx, t.type); } return; }
   if (t.kind === 'erase') return eraseNear(wx);
   if (t.kind === 'ev') { const ev = findEvent(t.id); if (ev) applyEvent(ev, wx); else setTool(null); }
 }
@@ -6818,7 +6870,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>
