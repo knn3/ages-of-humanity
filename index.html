@@ -915,6 +915,7 @@ EVENTS.push({ id: 'uprising', name: 'Machine Uprising', g: '⛭', cat: 'Modern',
 EVENTS.push({ id: 'grey', name: 'Grey Spread', g: '▦', cat: 'Modern', scope: 'local', r: 300, minEra: 11, special: 'grey', sub: 'Self-copying machines escape' },
   { id: 'greyburn', name: 'Burn the Grey', g: '♨', cat: 'Modern', scope: 'local', r: 600, minEra: 9, special: 'greyburn', sub: 'Fire and counter-swarms' });
 EVENTS.push({ id: 'bioplague', name: 'Engineered Plague', g: '☣', cat: 'Modern', scope: 'target', minEra: 11, special: 'bioplague', sub: 'A lab-made pandemic' });
+EVENTS.push({ id: 'spraysky', name: 'Spray the Sky', g: '◌', cat: 'Environment', scope: 'target', minEra: 10, special: 'spraysky', sub: 'A people dims the Sun to cool the world' });
 EVENTS.push({ id: 'uproot', name: 'Clear the Strange Ground', g: '✂', cat: 'Futures', scope: 'local', r: 600, special: 'uproot', sub: 'Burn out the Hevari plants' });
 EVENTS.push({ id: 'sabotage', name: 'Sabotage', g: '♨', cat: 'Futures', scope: 'local', r: 500, special: 'sabotage', sub: 'Set a Hevari colony on fire' });
 EVENTS.push({ id: 'landing', name: 'The Landing', g: '⟁', cat: 'Futures', scope: 'global', minEra: 12, special: 'landing', sub: 'The Hevari come down to stay' });
@@ -939,6 +940,7 @@ const STRESS = {
   boom: ['celebrate', 'expand', 'trade', 'innovate'],
   threat: ['mobilize', 'ally', 'appease'],
   ecology: ['conserve', 'innovate', 'exploit', 'migrate', 'pray'],
+  heat: ['dimsun', 'conserve', 'innovate', 'migrate'],
   ai: ['raceai', 'banai', 'machinearmy', 'sellai', 'mergeai'],
   occupied: ['kneel', 'sabot', 'blackmarket', 'studyhev']
 };
@@ -949,6 +951,7 @@ const RESP = {
   banai: { lab: 'bans the machines', eff: { culture: 8, stability: 8 }, txt: '{Civ} ban thinking machines from their courts, temples and schools. Progress slows, but the people are calmer.', again: '{Civ} smash the machines that slipped back in and renew the ban.' },
   machinearmy: { lab: 'builds a machine army', eff: { military: 25 }, txt: '{Civ} build armies of drones and robot soldiers that never tire. Their neighbours watch in fear.', again: '{Civ} add new swarms of drones to their machine army.' },
   sellai: { lab: 'sells the machines', eff: { food: 6, tech: 5 }, txt: '{Civ} sell their thinking machines to {other} and to anyone else who will pay.', again: 'Merchants of {civ} sell a new generation of machines to {other} and the rest of the world.' },
+  dimsun: { lab: 'dims the Sun', eff: { stability: 3 }, txt: '{Civ} send fleets of high-flying aircraft to spray the upper sky. A thin veil spreads around the world, and the Sun grows a little paler.', again: '{Civ} add more aircraft to their spraying fleets.' },
   conserve: { lab: 'protects nature', eff: { culture: 6, stability: 4, food: -4 }, again: ['{Civ} widen their sacred groves.', '{Civ} plant more groves and terraces.', '{Civ} enlarge their royal forests.', '{Civ} add new land to their national parks.', '{Civ} protect still more forests and wild places.', '{Civ} rewild still more of their land.'], txt: ['{Civ} declare the last groves sacred and forbid hunting there.', '{Civ} plant olive groves and terrace their hillsides.', '{Civ} set aside royal forests where no tree may be cut.', '{Civ} found their first national parks.', '{Civ} pass sweeping laws to protect forests and endangered species.', '{Civ} rewild whole regions and let the forests return.'] },
   exploit: { lab: 'clears more land', eff: { food: 14, tech: 3 }, txt: ['{Civ} burn the forests to drive out game.', '{Civ} fell the forests for farmland and ships.', '{Civ} drain the marshes and clear the woods for new fields.', '{Civ} log the old forests and plough the prairies.', '{Civ} clear rainforest for plantations and cattle.', '{Civ} strip-mine the land for rare metals.'] },
   innovate: { lab: 'innovates', eff: { tech: 12, food: 12 }, txt: ['{Civ} learn to smoke meat and follow new herds.', '{Civ} dig canals and breed hardier grain.', '{Civ} adopt crop rotation and the heavy plough.', '{Civ} mechanise their farms and ship grain by rail.', '{Civ} engineer new crops and automate their farms.', '{Civ} grow food in vertical farms and print what they need.'] },
@@ -1075,7 +1078,7 @@ const SUN_TEMP = 2.6, SUN_FADE = 150, SUN_DATE = 40000, SUN_SAY = [.25, .5, .75,
 const sunK = () => (W.sun && W.sun.k) || 0;
 const sunHeat = () => SUN_TEMP * Math.pow(sunK(), 1.3);
 const tempGH = () => W.tempShift + W.pollution * .02;
-const temp = () => tempGH() + sunHeat() * (1 - voyFar()) + voyCold();
+const temp = () => tempGH() + sunHeat() * (1 - voyFar()) + voyCold() - geoCool();
 // the Sun's colour as it swells: from its usual pale gold to a deep orange-red
 const sunRGB = (k, base = [255, 244, 216]) => { const ns = newSun(); if (ns) base = ns[1].map((v, i) => Math.round(v * .7 + base[i] * .3)); return sunRGB0(k, base); };
 const sunRGB0 = (k, base) => [Math.round(base[0] + (255 - base[0]) * k), Math.round(base[1] + (150 - base[1]) * k), Math.round(base[2] + (96 - base[2]) * k)];
@@ -1297,7 +1300,7 @@ function updateCiv(c, dt) {
   }
   if (c.stability < 12) { c.unrest += dt; if (c.unrest > 6 && Math.random() < .08 * dt) { c.unrest = 0; revolution(c); } } else c.unrest = Math.max(0, c.unrest - dt);
   c.nextCheck -= dt;
-  if (c.nextCheck <= 0) { c.nextCheck = 7; if (c.food < 24) queueReaction(c, 'food'); else if (c.stability < 22) queueReaction(c, 'unrest'); else if (nat && (nat.fr < .18 || nat.w < .2 || nat.s < .3) && W.simTime > (c.ecoNext || 0)) { c.ecoNext = W.simTime + 30; queueReaction(c, 'ecology'); } }
+  if (c.nextCheck <= 0) { c.nextCheck = 7; if (c.food < 24) queueReaction(c, 'food'); else if (c.stability < 22) queueReaction(c, 'unrest'); else if (nat && (nat.fr < .18 || nat.w < .2 || nat.s < .3) && W.simTime > (c.ecoNext || 0)) { c.ecoNext = W.simTime + 30; queueReaction(c, 'ecology'); } else if (c.era >= GEO_ERA && temp() >= GEO_HOT && W.simTime > (c._.heatNext || 0)) { c._.heatNext = W.simTime + 40; queueReaction(c, 'heat'); } }
   if (c.pop < 35) extinct(c);
   if (c.era === MAXERA && c.tech >= 100 && !c.threshold && !greyOn()) { // the edge of the galaxy waits until the grey is settled
     c.threshold = true;
@@ -1452,6 +1455,7 @@ function chooseResponse(c, s) {
       case 'ally': if (alive().length < 3) w = 0; break;
       case 'appease': { const ws2 = warsOf(c); if (!ws2.length) w = 0; else { const e = enemyOf(ws2[0], c); w *= e && e.machine ? 0 : e && strength(e) > strength(c) ? 2 : .5; } break; }
       case 'mobilize': if (!warsOf(c).length) w *= .6; break;
+      case 'dimsun': w = geoCan(c) ? GEO_W[c.trait] || 1 : 0; break;
       case 'conserve': w *= (policyOf(c) === 'protect' ? 2 : 1) * (c.era >= 8 ? 1.6 : 1); break;
       case 'exploit': w *= (policyOf(c) === 'exploit' ? 1.5 : 1) * (c.era >= 10 ? .6 : 1); break;
       case 'mergeai': w = canMerge(c) ? MERGE_W[c.trait] || 0 : 0; break;
@@ -1480,6 +1484,7 @@ const RUN = {
   banai(c) { c.aiBan = W.simTime + 90; c.mach = Math.max(0, (c.mach || 0) - 15); c.mods.push({ until: W.simTime + 90, food: 0, techMul: .85, stab: 0, name: 'Machines banned' }); return null; },
   machinearmy(c) { machNudge(c, 5); c.mods.push({ until: W.simTime + 60, food: 0, techMul: 1, stab: 0, name: 'Machine army' }); for (const o of alive()) if (o !== c && contact(c, o)) { relAdd(c, o, -4); queueReaction(o, 'threat'); } return null; },
   sellai(c) { let best = null; for (const o of alive()) if (o !== c && contact(c, o) && !atWar(c, o)) { if (o.era >= 10) machNudge(o, 6); relAdd(c, o, 8); if (!best || relGet(c, o) > relGet(c, best)) best = o; } machNudge(c, 3); return best; },
+  dimsun(c) { geoStart(c, 'react'); return null; },
   conserve(c) { c.tmpPol = { p: 'protect', until: W.simTime + 60 }; natBoost(c, .06, .06); return null; },
   exploit(c) { c.tmpPol = { p: 'exploit', until: W.simTime + 40 }; natBoost(c, -.08, -.04); return null; },
   raid(c) { const o = nearestNeighbour(c); if (!o) return null; o.food = Math.max(0, o.food - 12); relAdd(c, o, -30);
@@ -1581,6 +1586,7 @@ const SPECIAL = {
   greyburn: { run(ev, x) { if (!greyOn()) { toast('There is no grey to burn.'); return false; } const b = greyBurnAt(x, ev.r || 600); if (b < .01) { toast('There is no grey here. Click on the grey.'); return false; } log(`Fire and counter-swarms sweep through the grey${civAt(x) ? ' in the lands of the ' + esc(civAt(x).name) : ''}, and the land underneath shows through.`, 'event'); return true; } },
   merge: { run(ev, x) { const c = civAt(x); if (!c || c.machine) { toast('Click inside the lands of a human people.'); return false; } if (c.merged) { toast(`The ${c.name} are already one with their machines.`); return false; } if (c.era < 11) { toast('Only a people in the Future Age or later can merge with its machines.'); return false; } return mergeCiv(c, 'event'); } },
   uprising: { run(ev, x) { const c = civAt(x); if (!c || c.machine) { toast('Click inside the lands of a human people.'); return false; } if (c.merged) { toast(`The ${c.name} and their machines are one mind: there is nothing to rise.`); return false; } if (c.era < 10) { toast('Only a people in the Information Age or later has machines that could rise.'); return false; } if (W.mw) { toast(W.mw.done ? 'The machines have already risen once in this cycle.' : 'The machines are already at war.'); return false; } if (W.care) { toast('The caretakers already run the world.'); return false; } if (alive().length >= 8) { toast('Eight peoples is the most this world holds.'); return false; } return machineRise(c, 'event'); } },
+  spraysky: { run(ev, x) { const c = civAt(x); if (!c || c.machine) { toast('Click inside the lands of a human people.'); return false; } if (c.era < GEO_ERA) { toast('Only a people in the Information Age or later can dim the Sun.'); return false; } if (geoBy(c)) { toast(`The ${c.name} are already spraying the sky.`); return false; } geoStart(c, 'event'); return true; } },
   uproot: { run(ev, x) { if (!W.occ || !W.occ.al || !W.occ.al.some(v => v > 0)) { toast('There is no strange ground to clear.'); return false; } const b = occClearAt(x, ev.r || 600); if (b < .01) { toast('There is no strange ground here. Click on the violet plants.'); return false; } floater(x, 'the strange ground burns', '#a593f2'); return true; } },
   sabotage: { run(ev, x) {
     if (!occLive()) { toast('There is no Hevari colony to sabotage.'); return false; }
@@ -1947,7 +1953,7 @@ function step(dt) {
       for (const c of alive()) if (c.era >= 10) { addTech(c, -12); c.stability = Math.max(0, c.stability - 8); }
     }
     if (W.kessler && W.simTime > W.kessler) W.debris = Math.max(0, W.debris - .004 * dt); }
-  W._fateT = (W._fateT || 0) + dt; if (W._fateT >= 1) { endTick(W._fateT); fateTick(W._fateT); ascTick(W._fateT); occTick(W._fateT); gdnTick(W._fateT); silTick(W._fateT); simTick(W._fateT); speTick(W._fateT); sunTick(W._fateT); engTick(W._fateT); voyTick(W._fateT); spaceTick(W._fateT); W._fateT = 0; }
+  W._fateT = (W._fateT || 0) + dt; if (W._fateT >= 1) { endTick(W._fateT); fateTick(W._fateT); ascTick(W._fateT); occTick(W._fateT); gdnTick(W._fateT); silTick(W._fateT); simTick(W._fateT); speTick(W._fateT); geoTick(W._fateT); sunTick(W._fateT); engTick(W._fateT); voyTick(W._fateT); spaceTick(W._fateT); W._fateT = 0; }
 }
 
 /* ---------- space: bases on the Moon and Mars ---------- */
@@ -2873,6 +2879,8 @@ const FATES = {
     stress: () => 'loss' },
   geo: { name: 'Dimming the Sun', span: 140,
     drive: x => .08 + clamp((x.temp - 1.2) / 2, 0, 1.5) * (.7 + .5 * x.share.Mercantile + .3 * x.share.Curious),
+    begin: () => { const c = alive().filter(geoCan).sort((a, b) => (GEO_W[b.trait] || 1) - (GEO_W[a.trait] || 1) || b.era - a.era)[0]; if (c) geoStart(c, 'fate'); },
+    clock: a => { const f = FATES.geo, left = clockYear(Math.max(W.simTime, a.t0 + f.span)) - clockYear(W.simTime), n = geoSprayers().length; return [`${n} ${n === 1 ? 'people' : 'peoples'} spraying · veil ${Math.round(geoVeil() * 100)}% · ${geoCool() > 0 ? '−' + geoCool().toFixed(1) + ' °C' : 'no cooling yet'}${W.simTime - a.t0 < f.span ? ' · decision in ' + fmtSpan(Math.max(1, left)) : ''}`, clamp((W.simTime - a.t0) / f.span, 0, 1)]; },
     start: 'With the world still warming, talk turns to dimming the Sun itself.',
     end: 'The world cools by other means, and the sky is left alone.',
     stress: () => 'ecology' },
@@ -3706,6 +3714,51 @@ function ngtStartEra(c) {
   const D = W.ngt && W.ngt.dark; if (!D || W.fates.ended !== 'longnight') return null; if (!W.elements.some(e => (e.type === 'archive' || e.type === 'library') && e.x >= c.l && e.x <= c.r)) return null;
   return D.L <= 1500 ? 6 : D.L <= 4000 ? 5 : D.L <= 9000 ? 4 : D.L <= 18000 ? 3 : 2;
 }
+// GEO-01 dimming the Sun. A people in the Information Age or later (GEO_ERA) may spray the upper sky to cool a hot world: as a
+// reaction (the 'heat' stress, from GEO_HOT, weighted by GEO_W: Mercantile and Curious most, the Devout least), as the event Spray
+// the Sky on a people, or when the Dimming the Sun future begins. W.geo {by: {civId: since}, veil 0..1, said, mon: {civId: next}}:
+// the veil grows toward GEO_VEIL per sprayer over GEO_RISE and thins when they stop; temp() falls by GEO_COOL × veil. Sprayers stop
+// once the world is cool again (temp() under GEO_STOP) or they fall below GEO_ERA. Side effect: failed monsoons strike peoples at
+// random (GEO_MON × veil a second): food and calm lost, and the struck people blame the sprayers. Drawn as a pale sky and spray
+// planes with white trails over the sprayers.
+const GEO_ERA = 10, GEO_HOT = 1.5, GEO_STOP = .3, GEO_VEIL = .35, GEO_RISE = 60, GEO_COOL = 2.5, GEO_MON = .006;
+const GEO_W = { Mercantile: 2.5, Curious: 2, Warlike: 1, Merged: 1.5, Devout: .3 };
+const geoVeil = () => (W && W.geo ? W.geo.veil : 0) || 0;
+const geoCool = () => geoVeil() * GEO_COOL;
+const geoBy = c => !!(W.geo && W.geo.by[c.id] != null);
+const geoSprayers = () => W.geo ? alive().filter(geoBy) : [];
+const geoCan = c => !!c && c.alive && !c.machine && c.era >= GEO_ERA && !geoBy(c) && temp() >= GEO_HOT;
+function geoStart(c, why) {
+  const G = W.geo || (W.geo = { by: {}, veil: 0, said: 0, mon: {} }); if (G.by[c.id] != null) return false; G.by[c.id] = W.simTime;
+  if (why !== 'react') log(fillT('{Civ} send fleets of high-flying aircraft to spray the upper sky. A thin veil spreads around the world, and the Sun grows a little paler.', names(c)), 'event');
+  if (!(G.said & 1)) { G.said |= 1; banner('Dimming the Sun', `The ${c.name} spray the sky to cool the world`, '#d8dde3'); }
+  floater(c.x, 'dims the Sun', '#e8ecef', true); return true;
+}
+function geoTick(dt) {
+  const G = W.geo; if (!G) return; const sp = [];
+  for (const id in G.by) { const c = civById(+id); if (!c || !c.alive || c.machine || c.era < GEO_ERA) { delete G.by[id]; continue; } sp.push(c); }
+  if (sp.length && temp() < GEO_STOP) { for (const c of sp) delete G.by[c.id]; log(`The world is cool again. ${listHTML(sp)} ground their spraying fleets, and the veil begins to thin.`, 'nature'); sp.length = 0; }
+  const target = Math.min(1, sp.length * GEO_VEIL); G.veil = clamp(G.veil + (target - G.veil) * Math.min(1, dt / GEO_RISE), 0, 1);
+  if (!(G.said & 2) && G.veil > .3) { G.said |= 2; log('The sky has turned a milky white. Sunsets burn red, the stars are dimmer, and the world is cooler than it has been in generations.', 'nature'); }
+  // failed monsoons
+  const M = G.mon || (G.mon = {});
+  if (G.veil > .05) for (const c of alive()) { if (c.machine || W.simTime < (M[c.id] || 0) || Math.random() >= dt * GEO_MON * G.veil) continue; M[c.id] = W.simTime + 120;
+    c.mods.push({ until: W.simTime + 40, food: -12, stab: -3, name: 'Failed monsoon' }); const by = sp.filter(o => o !== c);
+    log(fillT('The monsoon fails over {civ}. The rains never come, the rice fields crack, and the hungry blame ' + (by.length ? 'the ' + listHTML(by) + ' and their veil in the sky.' : 'the veil in the sky.'), names(c)), 'nature');
+    for (const o of by) relAdd(c, o, -8); floater(c.x, 'the monsoon fails', '#c8a46a'); }
+  if (!sp.length && G.veil < .01) { G.veil = 0; }
+}
+// spray planes high over the peoples dimming the Sun, with long white trails
+function drawSpray(x0, x1) {
+  if (!W.geo) return; const px = 1 / Math.max(.05, V.s);
+  for (const c of V.alive) { if (!geoBy(c) || c.r < x0 - 400 || c.l > x1 + 400) continue;
+    for (let i = 0; i < 3; i++) { const span = (c.r - c.l) + 600, ph = (V.t * 40 + i * span / 3 + c.id * 97) % span, x = c.l - 300 + ph, y = gy(c.x) - 330 - i * 45;
+      g.fillStyle = 'rgba(240,244,248,.5)'; g.fillRect(x - 220, y - .8 * px, 220, 1.6 * px); P([x, y, x - 10, y - 2.5, x - 10, y + 2.5], '#d8dde3'); R(x - 7, y - 5, 2.5, 10, '#c8cdd1'); } V.geoDrawn = (V.geoDrawn || 0) + 1; }
+}
+function sanGeo(d) {
+  if (!d || typeof d !== 'object') return null; const ids = o => Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^\d+$/.test(k) && Number.isFinite(+v)).slice(0, 40);
+  return { by: Object.fromEntries(ids(d.by).map(([k, v]) => [k, clamp(+v, -1e9, 1e12)])), veil: Number.isFinite(+d.veil) ? clamp(+d.veil, 0, 1) : 0, said: clamp(+d.said | 0, 0, 3), mon: Object.fromEntries(ids(d.mon).map(([k, v]) => [k, clamp(+v, -1e9, 1e12)])) };
+}
 const SUN_LINES = ['The Sun rises a little wider and a little redder each year. The days grow hot and the noon light has turned to gold.',
   'The Sun now looks half as wide again as it did. Harvests wilt, the snows retreat up the mountains and the seas creep onto the coasts.',
   'A swollen orange Sun fills a broad piece of the sky. Noon is a furnace; the old blue of the sky has gone to amber.',
@@ -4424,6 +4477,7 @@ function crisisMeta() {
   if (W.hot && W.hot.on) out.push('<span class="doom">runaway warming</span>');
   if (W.seaRise > 1) out.push(`seas +${Math.round(W.seaRise * 2)} m`);
   if (W.pandemic) out.push('<span class="doom">engineered plague</span>');
+  if (geoVeil() > .02) out.push(`sky dimmed −${geoCool().toFixed(1)} °C`);
   if (ngtLeft() != null) out.push(`<span class="doom">dark age forecast: ${fmtSpan(ngtLeft())}</span>`);
   if (greyOn()) out.push(`<span class="doom">grey spread: ${Math.round(W.grey.share * 100)}% of the land</span>`);
   return out.length ? ' · ' + out.join(' · ') : '';
@@ -4983,6 +5037,7 @@ function drawSky(c2, w, h, fm = 1) {
   top = mixA(top, SKY.haze, grey * (.35 + .65 * L)); bot = mixA(bot, SKY.haze, grey * (.35 + .65 * L));
   if (nk > 0) { top = mixA(top, [24, 20, 20], nk * .8); bot = mixA(bot, [74, 60, 50], nk * .75); }
   if (W.hot && W.hot.on) { const hk = clamp((temp() - 1.5) / 4, 0, 1) * L; bot = mixA(bot, [222, 150, 96], .35 * hk); top = mixA(top, [190, 160, 130], .15 * hk); }
+  { const gv = geoVeil(); if (gv > 0) { top = mixA(top, [212, 220, 230], .5 * gv * L); bot = mixA(bot, [238, 232, 222], .42 * gv * L); } }
   const sk = sunK(); if (sk > 0) { top = mixA(top, [176, 104, 64], .62 * sk * L); bot = mixA(bot, [240, 156, 92], .65 * sk * L); }
   { const ns = newSun(); if (ns) { const q = smooth(0, .7, voyA()) * L; top = mixA(top, ns[1].map(v => v * .55), .35 * q); bot = mixA(bot, ns[1], .3 * q); } }
   const gr = c2.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, rgb(top)); gr.addColorStop(1, rgb(bot));
@@ -5282,7 +5337,7 @@ function drawWorld(o, x0, x1) {
     if (a > .02) { const gy0 = gy(c.x), gr = o.createLinearGradient(0, gy0 - 260, 0, gy0 + 10); gr.addColorStop(0, 'rgba(122,104,78,0)'); gr.addColorStop(.6, `rgba(122,104,78,${(a * .3).toFixed(3)})`); gr.addColorStop(1, `rgba(110,96,72,${(a * .5).toFixed(3)})`); o.fillStyle = gr; o.fillRect(c.l, gy0 - 260, c.r - c.l, 270); }
   }
   drawOcc(x0, x1); drawRes(x0, x1); drawOccSt(x0, x1); drawOccEnd(x0, x1);
-  drawEngines(x0, x1, sea); drawSeams(x0, x1); drawOceanTowns(x0, x1); drawTradeArcs(x0, x1);
+  drawEngines(x0, x1, sea); drawSeams(x0, x1); drawOceanTowns(x0, x1); drawTradeArcs(x0, x1); drawSpray(x0, x1);
   drawBirds(x0, x1);
   for (const w of W.wars) drawWar(w, x0, x1);
   if (W.tradeUntil > W.simTime) {
@@ -6716,7 +6771,7 @@ function sanitizeWorld(d) {
   { const G0 = d.gdn && typeof d.gdn === 'object' ? d.gdn : null, nm = (o, a, b) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^\d+$/.test(k) && Number.isFinite(+v)).slice(0, 60).map(([k, v]) => [k, clamp(+v, a, b)]));
     w.gdn = G0 ? { on: Object.fromEntries(Object.entries(nm(G0.on, 0, 1)).filter(([k, v]) => v > 0).map(([k]) => [k, 1])), k: nm(G0.k, 0, 1), said: Object.fromEntries(Object.entries(nm(G0.said, 0, 7)).map(([k, v]) => [k, v | 0])), hold: Number.isFinite(+G0.hold) ? clamp(+G0.hold, 0, 1e4) : 0, top: Number.isFinite(+G0.top) ? clamp(+G0.top, 0, 1e13) : 0, end: sanGdnEnd(G0.end) } : null; }
   w.sil = sanSil(d.sil);
-  w.sim = sanSim(d.sim); w.spe = sanSpe(d.spe); w.ngt = sanNgt(d.ngt); w.yOff = Number.isFinite(+d.yOff) ? clamp(+d.yOff, 0, 3e5) : 0;
+  w.sim = sanSim(d.sim); w.spe = sanSpe(d.spe); w.ngt = sanNgt(d.ngt); w.geo = sanGeo(d.geo); w.yOff = Number.isFinite(+d.yOff) ? clamp(+d.yOff, 0, 3e5) : 0;
   w.voy = d.voy && typeof d.voy === 'object' && Number.isFinite(+d.voy.t0) ? { t0: n(d.voy.t0, -1e9, 1e12), y0: n(d.voy.y0, -2e5, 1e6) | 0, said: n(d.voy.said, 0, 511) | 0, done: !!d.voy.done, out: ['arrive', 'lost'].includes(d.voy.out) ? d.voy.out : null, dest: n(d.voy.dest, 0, NEWSUN.length - 1) | 0, t1: d.voy.t1 != null && Number.isFinite(+d.voy.t1) ? n(d.voy.t1, -1e9, 1e12) : null, jup: d.voy.jup && typeof d.voy.jup === 'object' ? { wars: n(d.voy.jup.wars, 0, 99) | 0, out: ['clear', 'scarred'].includes(d.voy.jup.out) ? d.voy.jup.out : null } : null } : null;
   w.sun = d.sun && typeof d.sun === 'object' ? { k: n(d.sun.k, 0, 1), said: n(d.sun.said, 0, 15) | 0 } : { k: 0, said: 0 };
   w.stars = (Array.isArray(d.stars) ? d.stars : []).filter(x => x && XSTARS[x.star]).slice(0, 60).map(x => ({ star: n(x.star, 0, XSTARS.length - 1) | 0, civ: n(x.civ, 0, 1e9) | 0, name: String(x.name || 'Ship').slice(0, 24), pop: n(x.pop, 0, 1e10), t0: n(x.t0, -2e5, 1e6) | 0, forgot: !!x.forgot, log: sanVlog(x.log, null), sid: x.sid != null && Number.isFinite(+x.sid) ? n(x.sid, 0, 1e9) | 0 : null, world: typeof x.world === 'string' && x.world ? String(x.world).slice(0, 28) : WORLDN[(n(x.star, 0, 99) | 0) * 7 % WORLDN.length], ...sanFrom(x), ...(x.hev ? { hev: 1 } : {}), ...(x.freed ? { freed: 1 } : {}), ...(x.ark ? { ark: 1 } : {}) }));
@@ -6941,6 +6996,7 @@ function tipBody(t) {
   if (ascHold(c)) h += row('Holdouts', ascHoldText(c));
   if (simKeeps(c) && W.sim && c.id in W.sim.seen) h += row('Signs counted', `${Math.round(simSeen(c))} from nowhere · ${SIM_STAGE[simStage(c)]}`);
   { const na = W.elements.filter(e => e.type === 'archive' && e.x >= c.l && e.x <= c.r).length; if (na) h += row('Archives', `${na} in their land`); }
+  if (geoBy(c)) h += row('The sky', `spraying it to dim the Sun (the world ${geoCool() > .05 ? 'is ' + geoCool().toFixed(1) + ' °C cooler for it' : 'has not cooled yet'})`);
   if (W.ngt && W.ngt.bel[c.id]) h += row('The Forecast', W.ngt.bel[c.id] > 0 ? (c.id === W.ngt.by ? `their own ${W.ngt.sch} made it; they prepare for the night` : 'they believe it and prepare for the night') : 'they deny it');
   if (simOut(c)) h += row('At the glass', simOut(c) === 'break' ? 'testing the walls of their world' : 'asking the hand to keep them');
   if (W.sim && (simTr(c) || simAtt(c) || (W.sim.pr && W.sim.pr[c.id] != null))) { const t = simTr(c), a = simAtt(c); h += row('Toward you', `${a > 0 ? 'trust you' : a < 0 ? 'resist you' : t > .1 ? 'warming to you' : t < -.1 ? 'wary of you' : 'unsure of you'} · trust ${t >= 0 ? '+' : '−'}${Math.abs(Math.round(t * 100))}${W.sim.pr && W.sim.pr[c.id] > W.simTime ? ' · you promised to spare them' : ''}`); }
@@ -7235,7 +7291,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>
