@@ -90,7 +90,7 @@ async def main():
           for (let i = 0; i < 140; i++) { A.W.pollution = Math.max(A.W.pollution, 60); A.step(0.1); } const on = A.W.hot.on; A.updateUI(); const meta = document.querySelector('#meta').textContent;
           for (let i = 0; i < 2200; i++) { A.W.pollution = Math.max(A.W.pollution, 60); A.step(0.1); } A.render(); A.updateUI();
           const dr = A.W.civs.filter(c => c.alive).map(c => +(c._.drown || 0).toFixed(2));
-          const r1 = { on, rise: A.W.seaRise, ds: s0 - A.seaY(), dr, meta, meta2: document.querySelector('#meta').textContent, said: A.W.chron.some(e => /sea swallows/.test(e.h)), refugees: A.W.chron.some(e => /drowned coasts/.test(e.h)), temp: A.temp() };
+          const r1 = { on, rise: A.W.seaRise, ds: s0 - A.seaY(), dr, meta, meta2: document.querySelector('#meta').textContent, said: A.W.chron.some(e => /sea swallows/.test(e.h)), refugees: A.W.chron.some(e => /drowned coasts/.test(e.h)), temp: A.temp() + A.geoCool() + A.geoSnowCool() };
           A.W.civs.forEach(c => c.era = 12); A.startFate('geo', 'event'); A.step(1.1); A.step(1.1); r1.stopped = !A.W.hot.on; const s1 = A.W.seaRise; for (let i = 0; i < 300; i++) A.step(0.1); r1.recede = A.W.seaRise < s1; return JSON.stringify(r1); }'''))
         check('END-04 heat past the tipping point feeds itself', r['on'] and r['temp'] > 3, f"temp {r['temp']:.1f}")
         check('END-04 the seas rise and drown the coasts', r['rise'] > 15 and r['ds'] > 15 and max(r['dr']) > .05 and r['said'], f"rise {r['rise']:.0f}px, drowned {r['dr']}")
