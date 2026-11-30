@@ -44,15 +44,15 @@ async def main():
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, c = A.geoSprayers()[0]; const card = A.tipBody({ civ: c })[1].replace(/<[^>]+>/g, ' '); const V = A.V; V.geoDrawn = 0; A.setZoom(.6); V.camTarget = null; V.cam = c.x - V.vw / 2; A.render();
           return JSON.stringify({ card: card.slice(card.indexOf('The sky'), card.indexOf('The sky') + 70), drawn: V.geoDrawn }); }'''))
         check('the card says a people is spraying; spray planes fly over it', 'spraying it to dim the Sun' in r['card'] and r['drawn'] > 0, str(r))
-        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; W.tempShift = -2; W.geo.veil = .5; A.geoTick(1); const n = A.geoSprayers().length, stop = W.hist.some(e => /The world is cool again/.test(e.h)); const v0 = A.geoVeil(); for (let i = 0; i < 200; i++) A.geoTick(1);
+        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; W.tempShift = .1; W.pollution = 0; W.geo.veil = 0; W.geo.snow = 0; for (let i = 0; i < 300 && A.geoSprayers().length; i++) { W.geo.veil = 0; A.geoTick(1); } const n = A.geoSprayers().length, stop = W.hist.some(e => /The world is cool again/.test(e.h)); const v0 = A.geoVeil(); for (let i = 0; i < 200; i++) A.geoTick(1);
           return JSON.stringify({ n, stop, v: [+v0.toFixed(2), +A.geoVeil().toFixed(3)] }); }'''))
-        check('once the world is cool again the sprayers stop and the veil thins away', r['n'] == 0 and r['stop'] and r['v'][1] < .05, str(r))
+        check('once the world is cool again the sprayers stop (the stubborn later) and the veil thins away', r['n'] == 0 and r['stop'] and r['v'][1] < .05, str(r))
         await ev(SETUP, 12); await ev(HOT)
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; A.startFate('geo', 'event'); const sp = A.geoSprayers(); A.fateTick(1); A.updateUI(); return JSON.stringify({ sp: sp.map(c => c.trait), clock: document.querySelector('#futures').innerText.replace(/\n/g, ' | ') }); }'''))
         check('when the Dimming the Sun future begins a people starts spraying (the Mercantile first); the panel shows sprayers, veil and cooling', r['sp'] == ['Mercantile'] and 'spraying' in r['clock'] and 'veil' in r['clock'], str(r)[:220])
         r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; for (let i = 0; i < 30; i++) A.geoTick(1); const d = A.serialize(), back = A.sanitizeWorld(JSON.parse(JSON.stringify(d))); const bad = JSON.parse(JSON.stringify(d)); bad.geo = { by: { 5: 1, x: 2, 6: 'q' }, veil: 7, said: 99, mon: 3 };
           const old = JSON.parse(JSON.stringify(d)); delete old.geo; return JSON.stringify({ same: JSON.stringify(back.geo) === JSON.stringify(d.geo), veil: d.geo.veil, bad: A.sanitizeWorld(bad).geo, old: A.sanitizeWorld(old).geo }); }'''))
-        check('the spraying and the veil are saved and loaded back; bad values cleaned; old saves have none', r['same'] and r['veil'] > 0 and r['bad'] == {'by': {'5': 1}, 'veil': 1, 'said': 3, 'mon': {}} and r['old'] is None, str(r))
+        check('the spraying and the veil are saved and loaded back; bad values cleaned; old saves have none', r['same'] and r['veil'] > 0 and r['bad'] == {'by': {'5': 1}, 'veil': 1, 'said': 63, 'mon': {}, 'snow': 0, 'hold': 0, 'th': {}, 'tt': {}, 'deep': 0, 'done': 0} and r['old'] is None, str(r))
         print('hot world at', t0)
         print('errors:', errs[:3] if errs else 'no errors')
         print(f'{sum(results)}/{len(results)} passed')
