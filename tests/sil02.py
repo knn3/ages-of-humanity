@@ -35,7 +35,7 @@ async def main():
         check('hiding slows research, steadies a people and cuts its colony ships', r['hide']['n'] == 1 and r['hide']['tech'] < 1 and r['hide']['stab'] > 0 and r['hide']['ships'] < .5, str(r['hide']))
         check('arming builds armies and costs calm', r['arm']['n'] == 1 and r['arm']['dm'] > 1 and r['arm']['stab'] < 0, str(r['arm']))
         check('racing speeds research and doubles the colony ships; once the fear fades, ships are back to normal', r['race']['n'] == 1 and r['race']['tech'] > 1 and abs(r['race']['ships'] - 2) < .05 and r['after'] == 1, str(r))
-        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W, S0 = W.sil, base = (() => { W.sil = null; const d = A.fateDrives(); W.sil = S0; return d; })(), o = {};
+        r = json.loads(await ev(r'''() => { const A = window.__aoh, W = A.W; W.wars = []; W.lastWarT = W.simTime - 1e4; for (const c of W.civs.filter(c => c.alive)) { c.era = 13; c.tech = 30; } /* FC-01: contact needs a long peace and Type I */ const S0 = W.sil, base = (() => { W.sil = null; const d = A.fateDrives(); W.sil = S0; return d; })(), o = {};
           for (const k of ['hide', 'arm', 'race']) { for (const c of W.civs.filter(c => c.alive)) W.sil.stance[c.id] = k; const d = A.fateDrives(); o[k] = Object.fromEntries(Object.keys(d).map(id => [id, +(d[id] - base[id]).toFixed(3)])); }
           const t0 = W.sil.t0; W.sil.t0 = W.simTime - A.SIL_FEAR / 2; for (const c of W.civs.filter(c => c.alive)) W.sil.stance[c.id] = 'hide'; const half = +(A.fateDrives().silence - base.silence).toFixed(3); W.sil.t0 = t0;
           return JSON.stringify({ o, half, base: { contact: base.contact, threebody: base.threebody } }); }'''))
