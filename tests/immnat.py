@@ -1,6 +1,7 @@
 # IMM-01 real data: natural worlds with nothing forced. Reports the Ageless future's runs, the most of humanity that stopped ageing,
 # peoples treated and refusing, riots against the ageless, the mean stability of peoples under an ageless elite, mostly ageless,
 # and untreated while it ran, humanity's population when it began and at its height, the ending and save round-trips.
+# IMM-02: peoples gone stagnant, revolts of the young (reformed or crushed), the verdict (out) and the future's outcome.
 import asyncio, json, os, pathlib, sys
 from playwright.async_api import async_playwright
 GAME = pathlib.Path(__file__).resolve().parents[1].joinpath('index.html').as_uri()
@@ -14,7 +15,7 @@ RUN = r'''([seed, total]) => { const A = window.__aoh; A.newWorld(seed); let top
       st[g][0] += c.stability; st[g][1]++; if (last[c.id] && !W.wars.length) { gr[g][0] += c.pop / last[c.id] - 1; gr[g][1]++; } last[c.id] = c.pop; } }
   const W = A.W, F = W.fates, H = W.hist || [], cnt = re => H.filter(e => re.test(e.h)).length, back = A.sanitizeWorld(JSON.parse(JSON.stringify(A.serialize()))), m = a => a[1] ? +(a[0] / a[1]).toFixed(a === gr.elite || a === gr.ageless || a === gr.none ? 4 : 1) : null;
   return JSON.stringify({ fate: F.hist.filter(e => e.id === 'immortal').map(e => e.y0 + (e.y1 ? '-' + e.y1 + ':' + e.out : '…')), top: +top.toFixed(2), treated: treated.size, refuse: cnt(/theft from heaven/), rich: cnt(/The rich of .* stop ageing/), half: cnt(/no longer age\. Cradles/), all: cnt(/Ageing is all but gone/), riots: cnt(/riot outside the clinics/), back: cnt(/grow old again/),
-    stab: { elite: m(st.elite), ageless: m(st.ageless), none: m(st.none) }, grow: { elite: m(gr.elite), ageless: m(gr.ageless), none: m(gr.none) }, pop: p0 ? [+(p0 / 1e9).toFixed(2), +(pTop / 1e9).toFixed(2)] : null, ended: F.ended,
+    stab: { elite: m(st.elite), ageless: m(st.ageless), none: m(st.none) }, grow: { elite: m(gr.elite), ageless: m(gr.ageless), none: m(gr.none) }, pop: p0 ? [+(p0 / 1e9).toFixed(2), +(pTop / 1e9).toFixed(2)] : null, ended: F.ended, stag: cnt(/The young of .* have nowhere to go/), revolts: cnt(/The young revolt\./), reformed: cnt(/ reform\. The ageless keep their lives/), crushed: cnt(/crush the revolt/), out: W.imm ? W.imm.out : null,
     saved: JSON.stringify(back.imm ?? null) === JSON.stringify(A.serialize().imm ?? null) }); }'''
 async def worker(b, jobs, out):
     pg = await b.new_page(viewport={'width': 1300, 'height': 850}); errs = []
