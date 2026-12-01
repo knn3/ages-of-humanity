@@ -60,12 +60,12 @@ async def main():
           A.startWar(cs[0], cs[1]); A.fateTick(1); o.war = { on: F.active.some(a => a.id === 'contact'), out: W.fc.out, line: W.hist.filter(e => /stops in the middle of a sentence/.test(e.h)).length, h: F.hist.filter(e => e.id === 'contact').map(e => e.out) };
           eval(R)(); A.startFate('contact', 'event'); for (const c of cs) W.fc.resp[c.id] = -1; const a = F.active.find(a => a.id === 'contact'); a.t0 = W.simTime - A.FATES.contact.span - 2; A.fateTick(1);
           o.split = { on: F.active.some(a => a.id === 'contact'), out: W.fc.out, line: W.hist.filter(e => /cannot agree on an answer/.test(e.h)).length, ended: F.ended };
-          eval(R)(); A.startFate('contact', 'event'); for (const c of cs) W.fc.resp[c.id] = 1; const b = F.active.find(a => a.id === 'contact'); b.t0 = W.simTime - A.FATES.contact.span * .5; A.fateTick(1); o.early = F.active.some(a => a.id === 'contact');
+          eval(R)(); A.startFate('contact', 'event'); for (const c of cs) W.fc.resp[c.id] = 1; const b = F.active.find(a => a.id === 'contact'); b.t0 = W.simTime - A.FATES.contact.span * .5; A.fateTick(1); o.early = F.active.some(a => a.id === 'contact') && W.fc.ph === 'pro';
           b.t0 = W.simTime - A.FATES.contact.span - 2; A.fateTick(1); o.join = { ended: F.ended, out: W.fc.out };
           return JSON.stringify(o); }''', READY))
         check('a war breaks off the greeting', not r['war']['on'] and r['war']['out'] == 'war' and r['war']['line'] == 1, str(r['war']))
         check('a world too divided to answer lets it go quiet', not r['split']['on'] and r['split']['out'] == 'split' and r['split']['line'] == 1 and r['split']['ended'] is None, str(r['split']))
-        check('a world at peace that mostly welcomes them answers it when the time is up: Among the Stars', r['early'] and r['join']['ended'] == 'contact' and r['join']['out'] == 'join', str(r))
+        check('a world at peace that mostly welcomes them answers once FC_WAIT has passed (FC-02: on probation, then Among the Stars)', r['early'] and r['join']['ended'] == 'contact' and r['join']['out'] == 'join', str(r))
         r = json.loads(await ev(r'''(R) => { const A = window.__aoh, W = A.W; eval(R)(); A.startFate('contact', 'event'); const d = A.serialize(), back = A.sanitizeWorld(JSON.parse(JSON.stringify(d)));
           const bad = JSON.parse(JSON.stringify(d)); bad.fc.resp = { 3: 1, 4: 7, x: -1, 5: -1 }; bad.fc.name = '<b>x</b>'; bad.fc.out = 'boom'; bad.fc.home = { r: 9, a: 'q' };
           const old = JSON.parse(JSON.stringify(d)); delete old.fc; const sb = A.sanitizeWorld(bad).fc;
