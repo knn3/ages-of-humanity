@@ -53,6 +53,8 @@ A civ `c`: `id, name, color, trait, govt, era, tech, pop, food, stability, milit
 
 ground (flat strip) → `ZBEND0` .5 the strip starts to bend → `ZGLOBE` .06 full globe with atmosphere shells → `ZSYS` .012 solar system fades in (`sysK`, camera drifts to the Sun via `sysC`) → .00025 galaxy fades in (`galK`, camera drifts to the galactic centre via `galC`) → `ZMIN` .00002.
 
+Cost of the curved views (FND-08): `renderBent` draws the strip into a cache (`renderStrip`) and warps it in slices (`warpStrip`). `visibleRange` sets how much strip that is: every angle (up to 1.5 worlds) only while the planet's centre is on screen; otherwise the screen corners bound the arc (this used to also trigger whenever the planet's radius was under the screen size, drawing 1.5 worlds in the bending view: 24 fps on software canvas). Once the planet is under `PLANET_DOT` (1.5 px) the strip is not drawn at all (the shells already draw the dot); the cache's scale no longer matches on the way back in, so it is rebuilt then. `tests/frames.py` measures every view on the GPU.
+
 ## Saves
 
 - `localStorage`: `aoh.world.v2` (autosave), `aoh.save.v2` (Save button), `aoh.custom.v1` (workshop creations, `CUSTOM.v = 2`).
