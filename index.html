@@ -410,7 +410,7 @@ const TECH_BASE = 1.2, TYPICAL = 1.25, MAXERA = 14, FUTURE = 11, ERA_SEC = 100 /
 const BUCKET = [0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6, 6];
 // the space ages pass more slowly, so the futures have time to unfold
 const SPACE_PACE = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, .3, .22, .14];
-const ZMIN = .00002, ZSYS = .012, ZMAX = 2.4, ZBEND0 = .5, ZGLOBE = .06, SUN_TILT = .55, RG = WORLD_W / (2 * Math.PI), SPACE = '#020309';
+const PLANET_DOT = 1.5, ZMIN = .00002, ZSYS = .012, ZMAX = 2.4, ZBEND0 = .5, ZGLOBE = .06, SUN_TILT = .55, RG = WORLD_W / (2 * Math.PI), SPACE = '#020309';
 const ATMO = [
   { name: 'Troposphere', top: 450, km: '0–12 km', note: 'weather and aircraft', day: '#6fa3d6', night: '#141c38' },
   { name: 'Stratosphere', top: 900, km: '12–50 km', note: 'the ozone layer', day: '#2f5ea6', night: '#0c1331' },
@@ -2912,14 +2912,15 @@ const FATES = {
     stress: () => 'unrest' },
   longnight: { name: 'The Long Night', span: 160,
     drive: x => x.top < NGT_ERA ? 0 : .6 * clamp((42 - x.stab) / 20, 0, 1) + .3 * Math.min(2, x.wars) + .25 * clamp((x.poll - 45) / 30, 0, 1),
-    begin: () => ngtForecast(), tick: (a, dt) => ngtTick(a, dt), finish: o => ngtFinish(o),
+    begin: () => ngtForecast(), tick: (a, dt) => ngtTick(a, dt), finish: o => ngtFinish(o), ready: () => ngtDue(),
     clock: a => { const N = W.ngt, f = FATES.longnight, left = clockYear(Math.max(W.simTime, a.t0 + f.span)) - clockYear(W.simTime); if (!N) return null; const b = ngtBelief();
       const na = ngtKeepers().length; return [`Forecast by ${N.sch} of the ${N.byName} · ${b.yes} believe, ${b.no} deny · ${na} ${na === 1 ? 'archive' : 'archives'}${W.simTime - a.t0 < f.span ? ' · the dark age in ' + fmtSpan(Math.max(1, left)) : ' · the night is due'}`, clamp((W.simTime - a.t0) / f.span, 0, 1)]; },
     start: 'A scholar’s models predict a dark age lasting thousands of years. The race to save knowledge begins.',
     end: 'The predicted night does not come. Not yet.',
     stress: () => 'loss' },
   geo: { name: 'Dimming the Sun', span: 140,
-    drive: x => .08 + clamp((x.temp - 1.2) / 2, 0, 1.5) * (.7 + .5 * x.share.Mercantile + .3 * x.share.Curious),
+    // FND-08: the veil peoples already spray (heat reactions) presses too, so the future begins while the sky is being dimmed
+    drive: x => .08 + clamp((x.temp - 1.2) / 2, 0, 1.5) * (.7 + .5 * x.share.Mercantile + .3 * x.share.Curious) + GEO_PRESS * clamp(x.veil / .4, 0, 1),
     ready: () => !!(W.geo && W.geo.done),
     begin: () => { const c = alive().filter(geoCan).sort((a, b) => (GEO_W[b.trait] || 1) - (GEO_W[a.trait] || 1) || b.era - a.era)[0]; if (c) geoStart(c, 'fate'); },
     clock: a => { const f = FATES.geo, left = clockYear(Math.max(W.simTime, a.t0 + f.span)) - clockYear(W.simTime), n = geoSprayers().length; const sn = geoSnow(), th = W.geo && W.geo.th ? Object.keys(W.geo.th).length : 0; return [`${n} ${n === 1 ? 'people' : 'peoples'} spraying · veil ${Math.round(geoVeil() * 100)}% · ${geoCool() > 0 ? '−' + geoCool().toFixed(1) + ' °C' : 'no cooling yet'}${sn > .02 ? ' · ice ' + Math.round(sn * 100) + '% of the way to the equator' + (th ? ', ' + th + ' fighting it' : '') : ''}${W.simTime - a.t0 < f.span ? ' · decision in ' + fmtSpan(Math.max(1, left)) : ''}`, clamp((W.simTime - a.t0) / f.span, 0, 1)]; },
@@ -3186,7 +3187,9 @@ function ascGreenTick(dt) {
 const GDN_TIME = 120, GDN_K = .6, GDN_JOIN = .04, GDN_DRIFT = .001, GDN_DRIFT_ERA = 10, GDN_TRAIT = { Devout: 1.5, Curious: 1, Merged: .8, Mercantile: .5, Warlike: 0 };
 const gdnOf = c => (W.gdn && W.gdn.k[c.id]) || 0;
 const gdnOnF = () => !!W.fates && W.fates.active.some(a => a.id === 'garden') && !W.fates.ended;
-const gdnCan = c => !!(c && c.alive && !c.machine && !c.merged && c.era >= 8 && !ascHold(c) && ascOf(c) === 0 && !(W.care && careOf(c)));
+// FND-08: the upload share never falls, so any people that uploaded a few minds was barred from the Garden for good (the Garden ending
+// never came in natural runs). Once the Great Upload is over, those left in their bodies (not wholly uploaded) may choose it
+const gdnCan = c => !!(c && c.alive && !c.machine && !c.merged && c.era >= 8 && !ascHold(c) && (ascOf(c) === 0 || (!ascOn() && ascOf(c) < 1)) && !(W.care && careOf(c)));
 // healthy, protected land at peace: who may choose the Garden (while the Garden future runs, any people with healthy land may: joining sets Protect)
 const gdnFit = c => { const n = c._.nat, f = gdnOnF(); return gdnCan(c) && !!n && n.fr > (f ? .35 : .5) && n.w > (f ? .35 : .45) && c.stability >= 45 && !warsOf(c).length && (gdnOnF() || c.policy === 'protect' || (c.tmpPol && c.tmpPol.p === 'protect' && c.tmpPol.until > W.simTime)); };
 const gdnPeoples = () => alive().filter(c => W.gdn && W.gdn.on[c.id]);
@@ -3225,9 +3228,12 @@ function gdnTick(dt) {
 // (forests GDN_FOREST, wild animals GDN_WILD), held for GDN_HOLD sim s, ends history in peace (reachEnding 'garden'). The Garden future
 // no longer ends with the Garden ending on its drive alone (FATES.garden.ready).
 const GDN_PULL = .5, GDN_ALL_K = .8, GDN_FOREST = .7, GDN_WILD = .6, GDN_HOLD = 30;
+// FND-08: warlike peoples never go as far down the path as the rest (natural runs stall them at .5-.7, so the Garden never came);
+// for them GDN_ALL_WAR is far enough
+const GDN_ALL_WAR = .55, gdnAllK = c => c.trait === 'Warlike' ? GDN_ALL_WAR : GDN_ALL_K;
 function gdnAll() {
   const cs = alive().filter(c => !c.machine); if (cs.length < 2 || W.wars.length || !V.planet) return false;
-  return cs.every(c => W.gdn.on[c.id] && gdnOf(c) >= GDN_ALL_K) && V.planet.forest >= GDN_FOREST && V.planet.wild >= GDN_WILD;
+  return cs.every(c => W.gdn.on[c.id] && gdnOf(c) >= gdnAllK(c)) && V.planet.forest >= GDN_FOREST && V.planet.wild >= GDN_WILD;
 }
 const gdnReady = () => !!(W.gdn && W.gdn.hold >= GDN_HOLD);
 function gdnEndTick(dt) {
@@ -3707,6 +3713,10 @@ function drawOceanTowns(x0, x1) {
 // line, with warnings at NGT_WARN of the span. Each people believes or denies it by character (NGT_BELIEVE; the scholar's own
 // people believe): believers prepare (calmer, a little slower), deniers do not. NGT-02 builds the archives on top of this.
 const NGT_ERA = 11, NGT_WARN = [.5, .8, .95];
+// FND-08: by its due date the world has usually calmed, so the night never fell in natural runs. A world that mostly denied the
+// Forecast is less ready for it: each denier adds NGT_DENY (by share) to the unrest that brings the night (ngtDue)
+const NGT_DENY = .35, NGT_DUE = .62;
+function ngtDue() { const b = ngtBelief(), n = b.yes + b.no; return fateDrives().longnight * (W.fates.bias.longnight || 1) + (n ? NGT_DENY * b.no / n : 0) >= NGT_DUE; }
 const NGT_SCHOLARS = ['Ilse Varro', 'Teodor Maan', 'Ashe Corvin', 'Mira Oduya', 'Hal Serenn', 'Juno Bastide', 'Oren Calloway', 'Sefa Ndiri'];
 const NGT_BELIEVE = { Curious: .75, Merged: .8, Devout: .6, Mercantile: .35, Warlike: .25 };
 function ngtForecast() {
@@ -3777,7 +3787,7 @@ function ngtStartEra(c) {
 // random (GEO_MON × veil a second): food and calm lost, and the struck people blame the sprayers. Drawn as a pale sky and spray
 // planes with white trails over the sprayers.
 const GEO_QUIT = { Curious: .25, Devout: .3, Merged: .2, Mercantile: .03, Warlike: .02 };
-const GEO_ERA = 10, GEO_HOT = 1.5, GEO_STOP = .3, GEO_VEIL = .35, GEO_RISE = 60, GEO_COOL = 2.5, GEO_MON = .006;
+const GEO_PRESS = .9, GEO_ERA = 10, GEO_HOT = 1.5, GEO_STOP = .3, GEO_VEIL = .35, GEO_RISE = 60, GEO_COOL = 2.5, GEO_MON = .006;
 const GEO_W = { Mercantile: 2.5, Curious: 2, Warlike: 1, Merged: 1.5, Devout: .3 };
 const geoVeil = () => (W && W.geo ? W.geo.veil : 0) || 0;
 const geoCool = () => geoVeil() * GEO_COOL;
@@ -4071,7 +4081,7 @@ function fateCtx() {
   return { share, n: cs.length, stab: avg('stability'), food: avg('food'), poll: W.pollution, temp: W.tempShift, wars: mwWarCount(),
     nuked: W.nukeT != null && W.simTime - W.nukeT < 90, ai: W.fates.ai || 0, sig: !!(W.sig && W.sig.era >= 10 && W.simTime - W.sig.t < 400),
     mach: cs.reduce((a, c) => Math.max(a, c.mach || 0), 0), machAvg: avg('mach') || 0,
-    since: W.simTime - W.fates.edgeT, top: maxEra(), edge: cs.filter(c => c.era > FUTURE).length, acts: W.acts || 0, sus: simMean(), br: speCount(), peace: W.simTime - (W.lastWarT || 0), fc: fcCan(), green };
+    since: W.simTime - W.fates.edgeT, top: maxEra(), edge: cs.filter(c => c.era > FUTURE).length, acts: W.acts || 0, sus: simMean(), br: speCount(), peace: W.simTime - (W.lastWarT || 0), fc: fcCan(), green, veil: (W.geo && W.geo.veil) || 0 };
 }
 function fateDrives() { const x = fateCtx(), out = {}; for (const id in FATES) out[id] = Math.max(0, FATES[id].drive(x)); const o = W.sil ? silShift(out) : out; if (!x.fc && !W.fates.active.some(a => a.id === 'contact')) o.contact = 0; return o; }
 function fateTick(dt) {
@@ -5976,9 +5986,10 @@ function drawFace(c2, w, h, alpha) {
   c2.imageSmoothingEnabled = true; c2.drawImage(faceCv, 0, 0, lw, lh, x0, y0, lw * q, lh * q);
 }
 function visibleRange(w, h) {
-  const Rp = V.Rb * V.s;
   let half;
-  if (Rp < Math.max(w, h) || (V.cy >= 0 && V.cy <= h)) half = Math.min(Math.PI * V.Rb, WORLD_W * .75);
+  // FND-08: only when the planet's centre is on screen does every angle show; with the centre below (or above) the screen the corners
+  // bound the arc that can be seen. (A small planet radius alone used to draw 1.5 worlds of strip in the bent view: 28 fps.)
+  if (V.cy >= 0 && V.cy <= h && V.cx >= 0 && V.cx <= w) half = Math.min(Math.PI * V.Rb, WORLD_W * .75);
   else { let m = 0; for (const [px, py] of [[0, 0], [w, 0], [0, h], [w, h]]) m = Math.max(m, Math.abs(Math.atan2(px - V.cx, V.cy - py))); half = Math.min(WORLD_W * .75, V.Rb * m * 1.05 + 150); }
   V.hx = half; V.xa = V.xc - half; V.xb = V.xc + half;
 }
@@ -6406,25 +6417,31 @@ function renderBent(w, h) {
   const rT = R(ATMO[0].top), g = smooth(.15, .55, b);
   if (g < .99) { c2.save(); c2.beginPath(); c2.arc(V.cx, V.cy, rT, 0, 6.2832); c2.clip(); c2.globalAlpha = 1 - g; drawSky(c2, w, h, clamp(1 - b * 4, 0, 1)); c2.globalAlpha = 1; c2.restore(); }
   if (g > .01) conicShell(c2, rT, ATMO[0].day, ATMO[0].night, g);
+  // FND-08: from the outer solar system out the planet is under PLANET_DOT px across; its shells above already draw that dot, so the
+  // land strip (a whole drawWorld every few frames, plus the warp) is skipped there. The cache's scale no longer fits on the way
+  // back in, so it is rebuilt then.
+  const dot = rT < PLANET_DOT;
   const fa = smooth(.12, .45, b);
-  if (fa > .01) drawFace(c2, w, h, fa);
+  if (fa > .01 && !dot) drawFace(c2, w, h, fa);
   visibleRange(w, h);
-  // the bent strip is drawn into a cache at a stepped scale, refreshed in turns so zooming and spinning stay smooth
-  const want = Math.min(s * Math.min(DPR, 1.5), 3600 / (WORLD_H + 280)), two = b >= .25, C = V.sc || (V.sc = { n: 0 });
-  const ok = C.info && C.two === two && V.xa >= C.xa && V.xb <= C.xb && want / C.ss < 1.35 && want / C.ss > .74;
-  const fresh = () => { const fr = V.fronts, vd = V.vdt; V.vdt = 0; V.fronts = []; renderStrip(stripNight, snx, C.xa, C.xb, C.ss, 1); V.vdt = vd; V.fronts = fr; C.nightOk = true; };
-  if (!ok) {
-    const pad = Math.min(WORLD_W * .25, (V.xb - V.xa) * .3);
-    C.xa = V.xa - pad; C.xb = V.xb + pad; C.two = two;
-    C.ss = Math.min(Math.pow(2, Math.round(Math.log2(want) * 2) / 2), 8000 / (C.xb - C.xa));
-    C.info = renderStrip(stripDay, sdx, C.xa, C.xb, C.ss, two ? 0 : null); C.nightOk = false; C.n = 0; C.fr = V.fronts;
-  } else {
-    C.n++;
-    if (C.n % 3 === 0) { C.info = renderStrip(stripDay, sdx, C.xa, C.xb, C.ss, two ? 0 : null); C.fr = V.fronts; }
-    else if (two && (C.n % 3 === 1 || !C.nightOk)) fresh();
-    V.fronts = C.fr || [];
+  if (!dot) {
+    // the bent strip is drawn into a cache at a stepped scale, refreshed in turns so zooming and spinning stay smooth
+    const want = Math.min(s * Math.min(DPR, 1.5), 3600 / (WORLD_H + 280)), two = b >= .25, C = V.sc || (V.sc = { n: 0 });
+    const ok = C.info && C.two === two && V.xa >= C.xa && V.xb <= C.xb && want / C.ss < 1.35 && want / C.ss > .74;
+    const fresh = () => { const fr = V.fronts, vd = V.vdt; V.vdt = 0; V.fronts = []; renderStrip(stripNight, snx, C.xa, C.xb, C.ss, 1); V.vdt = vd; V.fronts = fr; C.nightOk = true; };
+    if (!ok) {
+      const pad = Math.min(WORLD_W * .25, (V.xb - V.xa) * .3);
+      C.xa = V.xa - pad; C.xb = V.xb + pad; C.two = two;
+      C.ss = Math.min(Math.pow(2, Math.round(Math.log2(want) * 2) / 2), 8000 / (C.xb - C.xa));
+      C.info = renderStrip(stripDay, sdx, C.xa, C.xb, C.ss, two ? 0 : null); C.nightOk = false; C.n = 0; C.fr = V.fronts;
+    } else {
+      C.n++;
+      if (C.n % 3 === 0) { C.info = renderStrip(stripDay, sdx, C.xa, C.xb, C.ss, two ? 0 : null); C.fr = V.fronts; }
+      else if (two && (C.n % 3 === 1 || !C.nightOk)) fresh();
+      V.fronts = C.fr || [];
+    }
+    warpStrip(c2, stripDay, C.info, two && C.nightOk ? stripNight : null);
   }
-  warpStrip(c2, stripDay, C.info, two && C.nightOk ? stripNight : null);
   if (b > .3) drawSpaceExtras(c2, w, h);
   if (V.sunXY && sysK() > .01) drawSystem(c2, w, h, V.sunXY[0], V.sunXY[1]);
   drawAtmoLabels(c2, w, h);
@@ -7623,7 +7640,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { fateHalt, immYouthTick, immRevolt, immVerdict, immClose, immCount, immRv, immSlow, immStill, immRefP, IMM2: { IMM_SLOW, IMM_STILL, IMM_STAG, IMM_REV_T, IMM_REF_K, IMM_YOUNG, IMM_REF_TRAIT }, immTick, immOf, immOnF, immCan, immGap, immStab, immBirth, immDeath, immK, immShare, sanImm, IMM: { IMM_ERA, IMM_TIME, IMM_FADE, IMM_DEATH, IMM_BIRTH, IMM_K, IMM_GAP, IMM_CALM, IMM_PEAK, IMM_RIOT, IMM_TRAIT, IMM_REFUSE }, fcProbation, fcProTick, fcGiftTo, fcQuar, FC2: { FC_GIFT, FC_TURN, FC_GIFT_TECH, FC_GIFTS, FC_HOLD }, fcHold, fcCan, fcWhy, fcPeace, fcTop, fcBegin, fcPick, fcAnswer, fcVotes, fcShare, fcTick, fcEndText, fcLeft, drawEnvoy, sanFc, FC: { FC_PEACE, FC_TYPE, FC_YES, FC_WAIT, FC_NAMES, FC_RESP }, geoSnowTick, geoSnow, geoSnowCool, GEO2: { GEO_TIP, GEO_SNOW_T, GEO_SNOW_RATE, GEO_MELT, GEO_SNOW_COOL, GEO_THAW_AT, GEO_THAW, GEO_HOLD, GEO_QUIT }, geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, skyNow, skyX, refrac, DAY_SEC, horVec, eclToEq, SKYC: { SKY_LAT, SKY_OBL, SKY_YEAR, MOON_INC, MOON_NODE }, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { gdnAllK, ngtDue, FND8: { GDN_ALL_WAR, NGT_DENY, NGT_DUE, GEO_PRESS, PLANET_DOT }, fateHalt, immYouthTick, immRevolt, immVerdict, immClose, immCount, immRv, immSlow, immStill, immRefP, IMM2: { IMM_SLOW, IMM_STILL, IMM_STAG, IMM_REV_T, IMM_REF_K, IMM_YOUNG, IMM_REF_TRAIT }, immTick, immOf, immOnF, immCan, immGap, immStab, immBirth, immDeath, immK, immShare, sanImm, IMM: { IMM_ERA, IMM_TIME, IMM_FADE, IMM_DEATH, IMM_BIRTH, IMM_K, IMM_GAP, IMM_CALM, IMM_PEAK, IMM_RIOT, IMM_TRAIT, IMM_REFUSE }, fcProbation, fcProTick, fcGiftTo, fcQuar, FC2: { FC_GIFT, FC_TURN, FC_GIFT_TECH, FC_GIFTS, FC_HOLD }, fcHold, fcCan, fcWhy, fcPeace, fcTop, fcBegin, fcPick, fcAnswer, fcVotes, fcShare, fcTick, fcEndText, fcLeft, drawEnvoy, sanFc, FC: { FC_PEACE, FC_TYPE, FC_YES, FC_WAIT, FC_NAMES, FC_RESP }, geoSnowTick, geoSnow, geoSnowCool, GEO2: { GEO_TIP, GEO_SNOW_T, GEO_SNOW_RATE, GEO_MELT, GEO_SNOW_COOL, GEO_THAW_AT, GEO_THAW, GEO_HOLD, GEO_QUIT }, geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, skyNow, skyX, refrac, DAY_SEC, horVec, eclToEq, SKYC: { SKY_LAT, SKY_OBL, SKY_YEAR, MOON_INC, MOON_NODE }, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>
