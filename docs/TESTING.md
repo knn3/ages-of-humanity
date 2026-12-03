@@ -22,6 +22,7 @@ Every script finds the game as `../index.html` and blocks network requests (font
 | `saves.py` | 9 save checks: save button + reload, world codes, old saves, garbage data, endings, second cycle, autosave. Expect 9 PASS. |
 | `rules.py` | Future and energy rule conditions and "end a future" actions via the Rules tab. |
 | `futev.py`, `futpanel.py`, `fates.py` | Futures events, the Futures panel (countdowns, info, fold, full screen), which futures different worlds reach. |
+| `trv01.py`, `trvnat.py` | Border states (TRV-01): focused checks; natural worlds (time in each state, wishes by character, quick flips, wars). |
 | `epi.py` | A doom ending, the epilogue, "Begin again from the ruins", the galactic ending. |
 | `ages.py` | Worlds run through the Planetary, Stellar and Galactic ages; old saves move past the old edge. |
 | `orbit.py`, `system.py` | Orbit layer and debris cascade; zooming out to the solar system. |

@@ -19,6 +19,7 @@ Everything lives in `index.html`: a `<style>` block, the page markup, and one `<
 | events (logic) | `applyEvent` → `applyEvent0` (counts player acts), `SPECIAL` handlers, `randomEvent` |
 | rules | `checkRules`, `fireRule`, `CONDS`, `ruleLabel` |
 | nature | 120-cell grid `W.nat {f, w, s, fish}`, land-use policies (exploit/balance/protect), extinctions |
+| Borders (TRV-01) | `W.brd = { p: { 'a-b': { s, t, g, told, lt } }, ill }`; `brdTick` every 2 s after `relationsTick`; `brdWish`, `brdLevel`, `brdAim`, `brdOf` (the state in force), `brdTell`, `brdChips`, `sanBrd`; null `W.brd` (an old save) takes borders from relations at the first tick |
 | main step | `step(dt)`: fixed substeps; calls civ updates, wars, nature, rules, `fateTick` and `spaceTick` once per sim second |
 | space | Moon/Mars bases (`BODY`, `W.bases`), space resources (`W.spaceRes`, `claimSpace`), energy scale (`energyOf`, Kardashev), megastructures (`W.dyson`, `W.megas`), colonies → off-world peoples (`W.colonies`), generation ships (`W.ships`, `W.stars`, `XSTARS`; `launchShip`; SV-07: big old colonies send ships of their own to the nearest free star, `nearFreeStar`, `COL_SHIP_*`; such ships, lost marks and the colonies they found carry `from` (star index) and `fromW` (the sending colony's world), sanitised by `sanFrom`) |
 | Three-Sun Signal | `W.tb` state; stances, physics lock (`tbLocked`), strategist, probe, deterrence, broadcast/strike, occupation |
