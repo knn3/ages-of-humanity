@@ -191,3 +191,12 @@ The first version was far too weak: every patch burned out in 3 s, because peopl
 ## Borders (TRV-01)
 
 Each pair of peoples that have met has a border: Closed, Guarded, Open or Allied. Each people wishes for one by relations, hunger, a missing resource the other holds, unrest and character (Mercantile and Merged open easily, Curious a little, Devout and Warlike are wary). The stricter wish wins. Borders move one step at a time with a wait; alliances need a long friendship. War, plague, a people shutting itself off and machine peoples close a border at once. Peoples in the machines' care keep open borders among themselves; with those outside, and on the reservation, borders are guarded at most. The player cannot set a border.
+
+## Travel and exchange (TRV-02 to TRV-05)
+
+Traffic between two peoples grows with their border, age, nearness and size. A handful of travellers are drawn (at most 16): merchants on guarded borders; scholars, pilgrims and tourists on open ones; families between allies; only refugees and smugglers over closed ones. They go on foot, by cart, ship, train, car, plane or shuttle by age; right-click one to see who it is.
+
+- **Trade and science:** food flows from well fed to hungry, trade adds up to 6% progress, and the less advanced learn up to 32% faster, never past their teacher. A war on a busy route hurts both sides. Isolated peoples get no catch-up.
+- **Culture and migration:** newcomers (at most 40% of a people) enrich culture and make foreign quarters, at 7% in borrowed building style. Too many too fast is a shock: unrest and tighter borders, worst for the Devout. Workers move to richer lands, refugees flee war, hunger and plague; people moved are never made or lost.
+- **Incidents:** murdered envoys, spies, stolen inventions and carried sickness cool relations and tighten the border for a while. Busy borders warm relations.
+- **Events:** Great Fair, Envoy, Border Incident, Wave of Suspicion. Peoples may refuse by relations and character. They count as signs.
