@@ -1084,7 +1084,7 @@ function genBase(seed) {
     MOIST[i] = .5 + .38 * Math.sin(x * .00062 + mp) + .12 * Math.sin(x * .0043 + ph[5]);
   }
 }
-function modT(x0, x1, f) { const a = Math.max(0, Math.floor(x0 / STEP)), b = Math.min(NCOL - 1, Math.ceil(x1 / STEP)); for (let i = a; i <= b; i++) T[i] = f(i * STEP, T[i]); }
+function modT(x0, x1, f) { const n = NCOL - 1, a = Math.floor(x0 / STEP), b = Math.ceil(x1 / STEP); for (let i = a; i <= b; i++) { const j = ((i % n) + n) % n; T[j] = f(i * STEP, T[j]); if (!j) T[n] = T[0]; } }
 function recomputeTerrain() {
   T.set(BASE);
   for (const el of W.elements) {
@@ -1104,7 +1104,7 @@ function recomputeTerrain() {
 }
 function landIdx(x) { let best = 0, bd = 1e9; V.lands.forEach((L, i) => { const d = x < L.l ? L.l - x : x > L.r ? x - L.r : 0; if (d < bd) { bd = d; best = i; } }); return best; }
 const landOf = x => V.lands[landIdx(x)];
-function gy(x) { const f = x / STEP; const i = Math.floor(f); if (i < 0) return T[0]; if (i >= NCOL - 1) return T[NCOL - 1]; const t = f - i; return T[i] + (T[i + 1] - T[i]) * t; }
+function gy(x) { const f = x >= 0 && x < WORLD_W ? x / STEP : wrapX(x) / STEP, i = Math.floor(f); if (i >= NCOL - 1) return T[NCOL - 1]; const t = f - i; return T[i] + (T[i + 1] - T[i]) * t; }
 // WE-01: the dying Sun. W.sun.k is how far it has swollen (0 = as ever, 1 = a red giant filling far more of the sky); it grows while
 // the Dying Sun future runs (full by the verdict) and settles back slowly if that future fades. Its heat adds to the temperature
 // (seas, snow, harvests) but not to the greenhouse tipping point, which stays about pollution (tempGH).
@@ -5312,6 +5312,16 @@ function resize() {
   for (const c of [cv, off]) { c.width = Math.max(1, Math.round(CW * DPR)); c.height = Math.max(1, Math.round(CH * DPR)); }
   mini.width = Math.max(1, Math.round(mini.clientWidth * DPR)); mini.height = Math.max(1, Math.round(mini.clientHeight * DPR));
 }
+const wrapX = x => ((x % WORLD_W) + WORLD_W) % WORLD_W, wrapD = d => d - Math.round(d / WORLD_W) * WORLD_W;
+// The world is a loop: the middle of the view stays within it, and the camera goes round past either end. V.camU is the camera
+// without the jump at the seam, for the far hills, clouds and stars, so they do not skip as you cross it.
+function wrapCam() {
+  if (V.camP == null) V.camU = V.camP = V.cam;
+  V.camU += wrapD(V.cam - V.camP);
+  const xc = V.cam + V.vw / 2; V.xc = wrapX(xc);
+  if (V.xc !== xc) { V.cam += V.xc - xc; if (V.camTarget != null) V.camTarget += V.xc - xc; }
+  V.camP = V.cam;
+}
 function updateView() {
   if (cv.clientWidth !== CW || cv.clientHeight !== CH || Math.min(2, window.devicePixelRatio || 1) !== DPR) resize();
   V.s = CH / 400 * V.zoom; V.vw = CW / V.s; V.b = bendOf(V.zoom);
@@ -5322,16 +5332,12 @@ function updateView() {
     let y = V.camY == null ? auto : V.camY; y = hi < lo ? hi : clamp(y, lo, hi);
     if (V.camY != null) V.camY = y;
     V.offY = -y * V.s;
-    V.cam = clamp(V.cam, 0, Math.max(0, WORLD_W - V.vw));
-    if (V.camTarget != null) V.camTarget = clamp(V.camTarget, 0, Math.max(0, WORLD_W - V.vw));
-    V.xc = V.cam + V.vw / 2; V.cx = CW / 2;
+    wrapCam(); V.cx = CW / 2;
     return;
   }
   // zoomed far out: the land bends into the curve of the planet
   V.vs = 1 - .5 * V.b; V.Rb = RG / V.b;
-  const Rp = V.Rb * V.s, xc = V.cam + V.vw / 2, wrapped = ((xc % WORLD_W) + WORLD_W) % WORLD_W;
-  if (wrapped !== xc) { V.cam += wrapped - xc; if (V.camTarget != null) V.camTarget += wrapped - xc; }
-  V.xc = wrapped;
+  const Rp = V.Rb * V.s; wrapCam();
   const seaFlat = Math.max(CH - WORLD_H * V.s, CH * .72 - 330 * V.s) + SEA0 * V.s, seaGlobe = CH / 2 - Rp, wgt = smooth(1.5, .4, Rp / CH);
   const cy = seaFlat + (seaGlobe - seaFlat) * wgt + Rp, lo = CH / 2 - Rp * .95, hi = CH + (V.Rb + ATMO[4].top * V.vs) * V.s;
   V.gdy = clamp(V.gdy, lo - cy, hi - cy);
@@ -5371,7 +5377,7 @@ function drawSky(c2, w, h, fm = 1) {
     c2.fillStyle = gg; c2.fillRect(0, 0, w, h); }
   const sa = Math.pow(1 - Lt, 2) * (1 - grey * .8);
   if (sa > .02) {
-    for (const s of STARS) { const a = sa * (.55 + .45 * Math.sin(V.t * s.tw + s.p)); const span = w * 1.6; const x = (((s.x * span - V.cam * V.s * .03) % span) + span) % span - w * .3; c2.fillStyle = `rgba(235,240,255,${a.toFixed(3)})`; c2.fillRect(x, s.y * h * .55, s.s, s.s); }
+    for (const s of STARS) { const a = sa * (.55 + .45 * Math.sin(V.t * s.tw + s.p)); const span = w * 1.6; const x = (((s.x * span - V.camU * V.s * .03) % span) + span) % span - w * .3; c2.fillStyle = `rgba(235,240,255,${a.toFixed(3)})`; c2.fillRect(x, s.y * h * .55, s.s, s.s); }
     const sats = alive().reduce((n, c) => n + (c.era >= 10 ? 3 : c.nuclear ? 1 : 0) + (c.era >= 11 ? 3 : 0), 0);
     for (let i = 0; i < Math.min(9, sats); i++) { const x = ((V.t * (14 + i * 3) + h01(i * 71) * w * 2) % (w * 1.4)) - w * .2, y = h * (.06 + h01(i * 53) * .3); c2.fillStyle = `rgba(255,255,240,${(sa * .9).toFixed(3)})`; c2.fillRect(x, y, 1.6, 1.6); }
   }
@@ -5407,13 +5413,13 @@ function drawSky(c2, w, h, fm = 1) {
   for (const [par, k, nc, dc] of layers) {
     let col = mixA(hexRGB(nc), hexRGB(dc), L); col = mixA(col, SKY.haze, grey * .6 * L);
     c2.fillStyle = rgb(col); c2.beginPath(); c2.moveTo(0, h);
-    for (let sx = 0; sx <= w + 6; sx += 6) { const wx = V.cam * par + sx / V.s; c2.lineTo(sx, V.offY + farY(wx, k) * V.s); }
+    for (let sx = 0; sx <= w + 6; sx += 6) { const wx = V.camU * par + sx / V.s; c2.lineTo(sx, V.offY + farY(wx, k) * V.s); }
     c2.lineTo(w, h); c2.closePath(); c2.fill();
   }
   const cc = mixA(hexRGB('#2a3150'), hexRGB('#f4f6f8'), L), ca = .55 + .25 * L;
   const span = V.vw + 600;
   for (const cl of CLOUDS) {
-    const wx = ((cl.x + V.t * cl.sp - V.cam * .6) % span + span) % span - 300, sx = wx * V.s, sy = V.offY + cl.y * V.s, s = cl.s * V.s;
+    const wx = ((cl.x + V.t * cl.sp - V.camU * .6) % span + span) % span - 300, sx = wx * V.s, sy = V.offY + cl.y * V.s, s = cl.s * V.s;
     c2.fillStyle = rgb(mixA(cc, SKY.haze, grey), ca);
     for (const [dx, dy, rx, ry] of [[0, 0, 34, 12], [22, 4, 24, 10], [-22, 4, 22, 9], [6, -7, 18, 9]]) { c2.beginPath(); c2.ellipse(sx + dx * s, sy + dy * s, rx * s, ry * s, 0, 0, 6.2832); c2.fill(); }
   }
@@ -5643,7 +5649,7 @@ function drawWorld(o, x0, x1) {
   let run = i0, col = soilColor(i0, snowY, sea);
   for (let i = i0 + 1; i <= i1 + 1; i++) { const c2 = i <= i1 ? soilColor(i, snowY, sea) : null; if (c2 !== col) { o.fillStyle = col; for (let j = run; j < i; j++) o.fillRect(j * STEP - .2, T[j] - 1, STEP + .5, 4.5); run = i; col = c2; } }
   o.strokeStyle = 'rgba(205,232,242,.4)'; o.lineWidth = 1; o.beginPath(); let started = false;
-  for (let x = x0; x <= x1; x += 8) { if (gy(x) <= sea) { started = false; continue; } const yy = sea + Math.sin(x * .05 + V.t * 1.2) * 1.1; started ? o.lineTo(x, yy) : o.moveTo(x, yy); started = true; } o.stroke();
+  for (let x = x0; x <= x1; x += 8) { if (gy(x) <= sea) { started = false; continue; } const yy = sea + Math.sin(x * 6.2831853 * 95 / WORLD_W + V.t * 1.2) * 1.1; started ? o.lineTo(x, yy) : o.moveTo(x, yy); started = true; } o.stroke();
   for (const el of W.elements) { if (el.x < x0 - 120 || el.x > x1 + 120) continue; drawElement(el, ownerOf(el.x)); }
   drawNature(x0, x1, sea, snowY);
   drawGrey(x0, x1, sea);
@@ -5811,7 +5817,7 @@ function drawOverlay(c2, w, h) {
       if (!V.b && t.kind === 'ev') {
         const ev = findEvent(t.id);
         if (ev && ev.scope === 'local' && ev.r) { c2.fillStyle = 'rgba(228,181,78,.12)'; c2.fillRect(sx - ev.r * V.s, 0, ev.r * 2 * V.s, h); c2.strokeStyle = 'rgba(228,181,78,.6)'; c2.setLineDash([4, 4]); c2.strokeRect(sx - ev.r * V.s, 0, ev.r * 2 * V.s, h); c2.setLineDash([]); }
-        else if (ev && ev.scope === 'target') { const c = civAt(wx); if (c) { c2.fillStyle = 'rgba(228,181,78,.12)'; c2.fillRect((c.l - V.cam) * V.s, 0, (c.r - c.l) * V.s, h); } }
+        else if (ev && ev.scope === 'target') { const c = civAt(wx); if (c) { c2.fillStyle = 'rgba(228,181,78,.12)'; c2.fillRect(sx + (c.l - wx) * V.s, 0, (c.r - c.l) * V.s, h); } }
       }
       const [tx, ty] = W2S(wx, gy(wx) - 60);
       c2.strokeStyle = col; c2.lineWidth = 1.5; c2.setLineDash([3, 3]); c2.beginPath(); c2.moveTo(sx, gyS); c2.lineTo(tx, ty); c2.stroke(); c2.setLineDash([]);
@@ -5836,19 +5842,19 @@ function drawMini() {
   for (const el of W.elements) { mctx.fillStyle = ELEMENTS[el.type] && ELEMENTS[el.type].dep ? '#d09a4e' : el.type === 'river' ? '#62b9e0' : '#a8b39a'; mctx.fillRect(el.x * sx - .5 * d, top + (gy(el.x) - 60) * sc - 2 * d, d, 2 * d); }
   for (const f of V.fronts) { mctx.fillStyle = '#e36a55'; mctx.fillRect(f * sx - 1.5 * d, 0, 3 * d, h); }
   mctx.strokeStyle = '#ece5d5'; mctx.lineWidth = d;
-  if (!V.b) mctx.strokeRect(V.cam * sx + .5, .5, V.vw * sx, h - 1);
+  if (!V.b) for (const of of [-WORLD_W, 0, WORLD_W]) { const l = V.cam + of; if (l < WORLD_W && l + V.vw > 0) mctx.strokeRect(l * sx + .5, .5, V.vw * sx, h - 1); }
   else if (V.hx >= WORLD_W / 2) mctx.strokeRect(.5, .5, w - 1, h - 1);
   else { const a = V.xc - V.hx, b2 = V.xc + V.hx; for (const off of [-WORLD_W, 0, WORLD_W]) { const l = Math.max(0, a + off), r = Math.min(WORLD_W, b2 + off); if (r > l) mctx.strokeRect(l * sx + .5, .5, (r - l) * sx, h - 1); } }
 }
 /* ---------- atmosphere, the bending world and the globe ---------- */
 function W2S(x, y) {
-  if (!V.b) return [(x - V.cam) * V.s, V.offY + y * V.s];
+  if (!V.b) return [CW / 2 + wrapD(x - V.cam - V.vw / 2) * V.s, V.offY + y * V.s];
   let dx = x - V.xc; dx -= Math.round(dx / WORLD_W) * WORLD_W;
   const ph = dx / V.Rb, r = (V.Rb + (SEA0 - y) * V.vs) * V.s;
   return [V.cx + r * Math.sin(ph), V.cy - r * Math.cos(ph)];
 }
 function S2W(sx, sy) {
-  if (!V.b) return [V.cam + sx / V.s, (sy - V.offY) / V.s];
+  if (!V.b) return [wrapX(V.cam + sx / V.s), (sy - V.offY) / V.s];
   const dx = sx - V.cx, dy = sy - V.cy, ph = Math.atan2(dx, -dy), r = Math.hypot(dx, dy) / V.s;
   const x = V.xc + ph * V.Rb;
   return [((x % WORLD_W) + WORLD_W) % WORLD_W, SEA0 - (r - V.Rb) / V.vs];
@@ -6481,15 +6487,20 @@ function render() {
     octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, off.width, off.height);
     const shx = V.shake ? rand(-V.shake, V.shake) * .5 : 0, shy = V.shake ? rand(-V.shake, V.shake) * .3 : 0;
     const wt = [DPR * V.s, 0, 0, DPR * V.s, (-V.cam * V.s + shx) * DPR, (V.offY + shy) * DPR];
-    octx.setTransform(...wt);
-    LT = []; GL = []; FL = [];
-    const x0 = Math.max(0, V.cam - 40), x1 = Math.min(WORLD_W, V.cam + V.vw + 40);
-    V.picks = []; V.picking = V.zoom >= TIP_ZOOM; drawWorld(octx, x0, x1); V.picking = false;
+    // the stretch in view, in up to two pieces when the seam of the loop shows (left to right; a piece that starts at the seam
+    // starts on a whole pixel, so no gap shows)
+    const passes = [];
+    V.picks = []; V.picking = V.zoom >= TIP_ZOOM;
+    for (const of of [-WORLD_W, 0, WORLD_W]) {
+      const x0 = Math.max(0, V.cam - 40 - of), x1 = Math.min(WORLD_W, V.cam + V.vw + 40 - of); if (x1 <= x0) continue;
+      const tr = [...wt]; tr[4] += of * V.s * DPR; if (passes.length) tr[4] = Math.floor(tr[4]);
+      octx.setTransform(...tr); LT = []; GL = []; FL = []; drawWorld(octx, x0, x1); passes.push({ tr, LT, GL, FL });
+    }
+    V.picking = false;
     octx.setTransform(1, 0, 0, 1, 0, 0);
     const night = V.N * .56, winter = clamp(-temp() / 7, 0, .45);
     if (night > .02 || winter > .02) { octx.globalCompositeOperation = 'source-atop'; if (night > .02) { octx.fillStyle = `rgba(8,12,32,${night.toFixed(3)})`; octx.fillRect(0, 0, off.width, off.height); } if (winter > .02) { octx.fillStyle = `rgba(150,156,166,${winter.toFixed(3)})`; octx.fillRect(0, 0, off.width, off.height); } octx.globalCompositeOperation = 'source-over'; }
-    octx.setTransform(...wt);
-    drawLights(octx);
+    for (const p of passes) { octx.setTransform(...p.tr); LT = p.LT; GL = p.GL; FL = p.FL; drawLights(octx); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawAtmoLabels(ctx, w, h);
@@ -6513,7 +6524,7 @@ function updateVisuals(vdt, rdt) {
   for (const m of V.meteors) if (!m.hit && V.t - m.t0 >= 1.1) { m.hit = true; m.big ? impactFx(m.x) : impact(m.x); }
   V.meteors = V.meteors.filter(m => V.t - m.t0 < 2.5);
   V.showers = V.showers || []; V.rainbows = V.rainbows || [];
-  if (vdt > 0 && !V.b && V.showers.length < 2 && Math.random() < rdt / 18) V.showers.push({ x: V.cam + V.vw * rand(.15, .85), t0: V.t, dur: rand(8, 12), d: Math.random() < .5 ? -1 : 1 });
+  if (vdt > 0 && !V.b && V.showers.length < 2 && Math.random() < rdt / 18) V.showers.push({ x: wrapX(V.cam + V.vw * rand(.15, .85)), t0: V.t, dur: rand(8, 12), d: Math.random() < .5 ? -1 : 1 });
   V.showers = V.showers.filter(sh => { const done = V.t - sh.t0 >= sh.dur; if (done && V.L > .5 && Math.random() < .45) V.rainbows.push({ x: sh.x + sh.d * sh.dur * 5 + 60, t0: V.t, dur: 8 }); return !done; });
   V.rainbows = V.rainbows.filter(r => V.t - r.t0 < r.dur);
   for (const c of alive()) updateAgents(c, vdt);
@@ -7597,7 +7608,7 @@ function initDOM() {
     else if (e.target.classList.contains('lusel') && POLICY[e.target.value]) { c.policy = e.target.value; c.tmpPol = null; log(fillT({ exploit: '{Civ} decide to exploit their land to the full.', balance: '{Civ} decide to take only what their land can give back.', protect: '{Civ} decide to protect their forests and wild animals.' }[c.policy], names(c)), 'nature'); }
     else if (e.target.tagName === 'SELECT' && TRAITS[e.target.value]) { if (c.merged && e.target.value !== 'Merged') { c.merged = false; c.oldTrait = null; } c.trait = e.target.value; log(fillT(`{Civ} grow ${c.trait.toLowerCase()}. ${TRAITS[c.trait].note}.`, names(c)), 'world'); }
   });
-  cb.addEventListener('click', e => { const b = e.target.closest('[data-act="focus"]'); if (!b) return; const c = civById(+b.closest('.civ').dataset.id); if (c) { V.camY = null; V.gdy = 0; let t = c.x - V.vw / 2; if (V.b) t += Math.round((V.cam - t) / WORLD_W) * WORLD_W; V.camTarget = t; selectCiv(c.id); } });
+  cb.addEventListener('click', e => { const b = e.target.closest('[data-act="focus"]'); if (!b) return; const c = civById(+b.closest('.civ').dataset.id); if (c) { V.camY = null; V.gdy = 0; let t = c.x - V.vw / 2; t += Math.round((V.cam - t) / WORLD_W) * WORLD_W; V.camTarget = t; selectCiv(c.id); } });
   $('#filters').addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (!b) return; $$('#filters [data-filter]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); $('#log').dataset.filter = b.dataset.filter; });
   $('#ages').addEventListener('click', e => { if (e.target.closest('li.locked')) sealedNote(); });
   $('#ages').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('li.locked')) { e.preventDefault(); sealedNote(); } });

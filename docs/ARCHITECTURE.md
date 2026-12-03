@@ -47,7 +47,7 @@ Everything lives in `index.html`: a `<style>` block, the page markup, and one `<
 
 A civ `c`: `id, name, color, trait, govt, era, tech, pop, food, stability, military, culture, x, l, r, reached{era: year}, threshold, kLevel, policy`, plus transient `c._` (layout items, agents, ships, planes, train, nature summary, megaK…).
 
-`V`: camera (`cam`, `camY`, `zoom`, `s` scale, `b` bend 0–1, `cx/cy` globe centre, `Rb`), time `t`, day `dayT` (apparent solar time, one lap per `DAY_SEC` = 180 real seconds, as is `moonD`; the flat map's Sun and Moon come from `skyNow()`: altitude/azimuth at `SKY_LAT` 40° N, projected x = hour angle (`skyX`, so they glide steadily), y = altitude above the horizon line at the far hills' foot; `daylight()` uses the Sun's real altitude), effects arrays, `picks` (clickable objects drawn this frame), `labs` (label info-button positions).
+`V`: camera (`cam`, wrapped round the loop by `wrapCam`; `camU` is the unwrapped one for the backdrop, `camY`, `zoom`, `s` scale, `b` bend 0–1, `cx/cy` globe centre, `Rb`), time `t`, day `dayT` (apparent solar time, one lap per `DAY_SEC` = 180 real seconds, as is `moonD`; the flat map's Sun and Moon come from `skyNow()`: altitude/azimuth at `SKY_LAT` 40° N, projected x = hour angle (`skyX`, so they glide steadily), y = altitude above the horizon line at the far hills' foot; `daylight()` uses the Sun's real altitude), effects arrays, `picks` (clickable objects drawn this frame), `labs` (label info-button positions).
 
 ## Zoom chain
 
