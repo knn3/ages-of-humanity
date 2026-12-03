@@ -51,7 +51,7 @@ async def main():
         m0 = await pg.evaluate("() => window.__aoh.V.moonD")
         await pg.evaluate("() => { window.__aoh.UI.paused = false; }"); await pg.wait_for_timeout(1500)
         m1 = await pg.evaluate("() => window.__aoh.V.moonD")
-        check('the month advances with the game day (1 day = 48 s)', 0 < m1 - m0 < .1, str(round(m1 - m0, 4)))
+        check('the month advances with the game day (1 day = DAY_SEC s)', 0 < m1 - m0 < .1, str(round(m1 - m0, 4)))
         # the planets keep the game's year (one season cycle) and Kepler's third law; they stand still while paused
         PL = r"""(t) => { const A = window.__aoh; A.UI.paused = true; A.W.simTime = t; A.setZoom(.0004); A.render(); const s = A.V.sunXY, o = {};
           for (const [n, q] of Object.entries(A.V.bodyPos)) if (n !== 'Moon') o[n] = Math.atan2(q[1] - s[1], q[0] - s[0]) - (A.V.sysRot || 0); return o; }"""

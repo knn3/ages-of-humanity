@@ -36,12 +36,13 @@ async def main():
         check('every planet has its real sidereal period (within 0.1%)', len(PL) == 8 and all(abs(PL[n] / T - 1) < 1e-3 for n, T in REAL.items()), str(PL))
         check("Kepler's third law: T^2 = a^3 for every planet (within 1%)", len(PL) == 8 and all(abs(PL[n] ** 2 / au[n] ** 3 - 1) < .01 for n in PL), str({n: round(PL[n] ** 2 / au[n] ** 3, 4) for n in PL}))
 
-        # 1. solar-system scale: true motion on screen. Time runs as in play: the day clock moves on too (1 day = 48 s),
+        # 1. solar-system scale: true motion on screen. Time runs as in play: the day clock moves on too (1 day = DAY_SEC s),
         # which must not turn the picture any more.
+        DS = await pg.evaluate('() => window.__aoh.DAY_SEC')
         ZS, t0, dt = .0004, 5000.0, .5
         await snap(day=.3, t=t0, z=ZS, n=2)
         a = await snap(day=.3, t=t0)
-        bq = await snap(day=.3 + dt / 48, t=t0 + dt)
+        bq = await snap(day=.3 + dt / DS, t=t0 + dt)
         w = {n: wrap(bq[n] - a[n]) / dt for n in REAL if n in a and n in bq}
         check('solar view: all eight planets and the Earth on screen', len(w) == 8, str(sorted(w)))
         check('solar view: every planet, the Earth included, goes round the Sun anticlockwise', w and all(v > 0 for v in w.values()), str({n: f'{v:+.5f}' for n, v in w.items()}))
@@ -59,9 +60,9 @@ async def main():
         # once a game year and the Moon goes round anticlockwise. Zooming between the globe and the solar system moves nothing.
         ZC = .03
         g0 = await snap(day=.30, t=t0, md=5, z=ZC, n=2)
-        g1 = await snap(day=.30 + dt / 48, t=t0 + dt, md=5 + dt / 48)
+        g1 = await snap(day=.30 + dt / DS, t=t0 + dt, md=5 + dt / DS)
         so = await snap(z=ZS)
-        g0b = await snap(day=.30, t=t0, md=5); g1b = await snap(day=.30 + dt / 48, t=t0 + dt, md=5 + dt / 48)
+        g0b = await snap(day=.30, t=t0, md=5); g1b = await snap(day=.30 + dt / DS, t=t0 + dt, md=5 + dt / DS)
         dS, dM = wrap(g1['sunFromEarth'] - g0['sunFromEarth']), wrap(g1['Moon'] - g0['Moon'])
         check('close up: the Sun drifts round the Earth anticlockwise once a game year, as in the solar view', abs(dS / dt / (2 * math.pi / Y) - 1) < .005, f'{dS / dt:.5f} vs {2 * math.pi / Y:.5f}')
         check('close up: the Moon goes round the Earth anticlockwise', dM > 0, f'{dM:+.5f}')
@@ -127,9 +128,9 @@ async def main():
         # 3b. the flat map shows the Sun and the Moon where the globe and the solar system have them (same angle from straight
         # up, mapped onto the flat sky's arc), so a new Moon sits by the Sun and a full Moon rises as the Sun sets
         FM = r"""(a) => { const A = window.__aoh; A.UI.paused = true; A.V.dayT = a.day; A.V.moonD = a.md; A.setZoom(1); A.render(); A.render();
-          const f = A.V.flatMoon, fa = f ? (f[2] * .56 - .28) * 6.2832 : null, fs = (A.V.dayT - .22) / .56;
+          const f = A.V.flatMoon, fa = f ? f[2] : null, fs = A.V.flatSun ? A.V.flatSun[0] / document.querySelector('#world').clientWidth : null;
           A.setZoom(.03); A.render(); A.render(); const m = A.V.bodyPos.Moon, g = m ? Math.atan2(m[0] - A.V.cx, -(m[1] - A.V.cy)) : null;
-          return { flat: fa, globe: g, sunX: fs, moonX: f ? f[2] : null }; }"""
+          return { flat: fa, globe: g, sunX: fs, moonX: f ? f[0] / document.querySelector('#world').clientWidth : null }; }"""
         agree, cases = [], [(.4, 0), (.45, 3), (.5, 7), (.6, 10), (.7, 14.8), (.3, 22), (.35, 26), (.9, 16), (.15, 18)]
         for day, md in cases:
             r = await pg.evaluate(FM, {'day': day, 'md': md})
