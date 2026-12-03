@@ -924,6 +924,10 @@ const EVENTS = [
   { id: 'war', name: 'War', g: '⚔', cat: 'People', scope: 'target', special: 'war', sub: 'Attacks its nearest neighbour' },
   { id: 'peace', name: 'Peace Treaty', g: '☾', cat: 'People', scope: 'global', special: 'peace', sub: 'Ends every war' },
   { id: 'trade', name: 'Trade Routes', g: '⚖', cat: 'People', scope: 'global', special: 'trade', sub: 'Links every people at peace' },
+  { id: 'fair', name: 'Great Fair', g: '♫', cat: 'People', scope: 'target', special: 'fair', vis: 'sparkle', sub: 'Invites the neighbours' },
+  { id: 'envoy', name: 'Envoy', g: '✉', cat: 'People', scope: 'target', special: 'envoy', sub: 'Mends the worst friendship' },
+  { id: 'borderinc', name: 'Border Incident', g: '⚠', cat: 'People', scope: 'target', special: 'borderinc', sub: 'Blood on the border' },
+  { id: 'suspicion', name: 'Wave of Suspicion', g: '◉', cat: 'People', scope: 'target', special: 'suspicion', sub: 'A people fears strangers' },
   { id: 'migration', name: 'Mass Migration', g: '➜', cat: 'People', scope: 'local', r: 0, special: 'migration', sub: 'New people, or refugees' },
   { id: 'alien', name: 'Signal from the Stars', g: '✺', cat: 'Mystery', scope: 'global', special: 'alien', vis: 'sparkle', sub: 'Each age reads it its own way' },
   { id: 'climate', name: 'Climate Change', g: '♨', cat: 'Modern', scope: 'global', minEra: 8, fx: { food: -12, stability: -8 }, nat: { f: -.06, fish: -.12 }, temp: 1.2, poll: 25, vis: 'heat',
@@ -1054,7 +1058,7 @@ const CARCOL = ['#2b2b2b', '#7a1f1f', '#e8e4da', '#2f4f7a', '#c9a227', '#3f6f4f'
 let W = null;           // the world: plain data, saved and loaded
 let CUSTOM = { events: [], elements: [], rules: [] };
 const T = new Float32Array(NCOL), BASE = new Float32Array(NCOL), MOIST = new Float32Array(NCOL);
-const V = { t: 0, vdt: 0, cam: 0, camY: null, gdy: 0, b: 0, Rb: 1e9, vs: 1, cx: 0, cy: 0, xc: 0, xa: 0, xb: 0, hx: 0, camTarget: null, zoom: .75, s: 1, pts: new Map(), pinch: null, offY: 0, vw: 1000, L: 1, N: 0, dayT: .36, moonD: 8, landL: 0, landR: WORLD_W, lands: [{ l: 0, r: WORLD_W }], tver: 0,
+const V = { trav: [], t: 0, vdt: 0, cam: 0, camY: null, gdy: 0, b: 0, Rb: 1e9, vs: 1, cx: 0, cy: 0, xc: 0, xa: 0, xb: 0, hx: 0, camTarget: null, zoom: .75, s: 1, pts: new Map(), pinch: null, offY: 0, vw: 1000, L: 1, N: 0, dayT: .36, moonD: 8, landL: 0, landR: WORLD_W, lands: [{ l: 0, r: WORLD_W }], tver: 0,
   P: [], fx: [], flashes: [], nukes: [], meteors: [], erupt: [], floaters: [], banners: [], bannerBusy: false, later: [], shake: 0, flash: 0,
   hoverX: null, hoverY: null, drag: null, cardSig: '', fronts: [], alive: [] };
 const UI = { speed: 1, paused: false, day: true, random: true, tool: null, sel: null };
@@ -1190,7 +1194,7 @@ function makeCiv(x, opts = {}) {
   W.civs.push(c); return c;
 }
 function freshWorld(seed) {
-  return { v: 2, seed, simTime: 0, year: ERAS[0].start, elements: [], craters: [], civs: [], wars: [], rel: {}, brd: { p: {}, ill: {} }, chron: [], hist: [], histLost: 0, reactQ: [], tempShift: 0, pollution: 0,
+  return { v: 2, seed, simTime: 0, year: ERAS[0].start, elements: [], craters: [], civs: [], wars: [], rel: {}, brd: { p: {}, ill: {} }, trv: freshTrv(), chron: [], hist: [], histLost: 0, reactQ: [], tempShift: 0, pollution: 0,
     wwCount: 0, nextId: 1, tradeUntil: 0, nat: null, extinct: {}, nextRandom: rand(22, 32), ruleState: {}, topEra: 0, thresholdNoted: false,
     acts: 0, lastWarT: 0, sig: null, nukeT: null, fates: freshFates(), bases: [], spaceRes: defaultSpaceRes(), colonies: [], ships: [], stars: [],
     ruins: [], winter: null, hot: { on: false, acc: 0, t0: 0, nextMig: 0 }, seaRise: 0, pandemic: null, plagueCycle: 0, rock: null, rockCycle: 0, svCycle: 0, care: null, mw: null, grey: null, greyCycle: 0 };
@@ -1222,7 +1226,7 @@ function newWorld(seed) {
   buildCivCards(true); buildRibbon();
 }
 function resetVisuals() {
-  for (const k of ['P', 'fx', 'flashes', 'nukes', 'meteors', 'erupt', 'floaters', 'banners', 'later', 'showers', 'rainbows']) V[k] = [];
+  for (const k of ['P', 'fx', 'flashes', 'nukes', 'meteors', 'erupt', 'floaters', 'banners', 'later', 'trav', 'showers', 'rainbows']) V[k] = [];
   V.shake = 0; V.flash = 0; V.cardSig = ''; UI.sel = null;
 }
 
@@ -1254,7 +1258,7 @@ function keyFactor(c, r) {
   const nx = c.era + 1;
   if (nx > MAXERA || !ERAS[nx].key) { c.keyState = 'none'; return 1; }
   if (hasKey(r, nx)) { c.keyState = 'own'; return 1.35; }
-  for (const o of alive()) { if (o === c || atWar(c, o) || relGet(c, o) < -20 || !contact(c, o)) continue; if (o._.res && hasKey(o._.res, nx)) { c.keyState = 'trade'; return 1.1; } }
+  for (const o of alive()) { if (o === c || atWar(c, o) || relGet(c, o) < -20 || !brdOf(c, o)) continue; if (o._.res && hasKey(o._.res, nx)) { c.keyState = 'trade'; return 1.1; } }
   c.keyState = 'missing'; return .68;
 }
 function addTech(c, v) {
@@ -1300,7 +1304,7 @@ function updateCiv(c, dt) {
   const K = ERAS[c.era].K * clamp(.35 + .65 * r.food, .3, 3) * Math.pow(width / 400, .7) * climate * (1 - ASC_K * ascOf(c)) * (1 - GDN_K * gdnOf(c)) * (W.imm ? immK(c) : 1);
   c._.K = K;
   const nW = warsOf(c).length, p = c.pop / K;
-  const foodT = clamp(95 - 45 * p, 3, 100) + mFood - Math.abs(t) * 4 - nW * 6 + (pol === 'exploit' ? 5 : pol === 'protect' ? -4 : 0);
+  const foodT = clamp(95 - 45 * p, 3, 100) + mFood + (c._.trv ? c._.trv.food : 0) - Math.abs(t) * 4 - nW * 6 + (pol === 'exploit' ? 5 : pol === 'protect' ? -4 : 0);
   c.food = clamp(c.food + (foodT - c.food) * .2 * dt, 0, 100);
   if (c.food >= 35) c.pop += .075 * (c.food - 35) / 65 * c.pop * (1 - p) * (1 - (c._.sick || 0)) * (c.merged ? MERGE_BIRTHS : 1) * (W.imm ? immBirth(c) : 1) * dt;
   else c.pop -= .03 * (35 - c.food) / 35 * c.pop * (W.imm ? immDeath(c) : 1) * dt;
@@ -1308,8 +1312,7 @@ function updateCiv(c, dt) {
   c.pop = Math.max(20, c.pop);
   let mult = (.55 + c.culture / 200 + c.stability / 250) * keyFactor(c, r) * tr.tech * mTech * (c.govt === 1 ? 1.05 : .98) * (.7 + .3 * Math.min(1, c.pop / (.25 * K))) * r.tm * (pol === 'exploit' ? 1.03 : pol === 'protect' && c.era < 10 ? .98 : 1);
   if (nW) mult *= c.era >= 8 ? 1.04 : .9;
-  if (maxEra() - c.era >= 2) mult *= 1.25;
-  if (W.tradeUntil > W.simTime) mult *= 1.08;
+  if (c._.trv) mult *= c._.trv.tech;
   mult *= SPACE_PACE[c.era] || 1;
   if (c.era >= 12) mult *= 1 + .05 * Math.min(4, basesOf(c).length);
   { const rb = ruinBonus(c); if (rb > 1) mult *= rb; }
@@ -1317,9 +1320,9 @@ function updateCiv(c, dt) {
   if (W.imm) mult *= immSlow(c);
   c._.mult = mult;
   addTech(c, TECH_BASE * mult * dt);
-  const culT = 32 + tr.cul + r.cul + (c.food - 50) * .12 + (c.govt === 1 ? 6 : 0) + (pol === 'protect' ? 5 : 0);
+  const culT = 32 + tr.cul + r.cul + (c._.trv ? c._.trv.cul : 0) + (c.food - 50) * .12 + (c.govt === 1 ? 6 : 0) + (pol === 'protect' ? 5 : 0);
   c.culture = clamp(c.culture + (culT - c.culture) * .05 * dt, 0, 100);
-  const stT = 52 + (c.food - 50) * .45 + (c.culture - 40) * .12 - nW * 10 - (nat && nat.fr < .15 && nat.s < .3 ? 6 : 0) - (c.era >= 8 ? W.pollution * .1 : 0) + (c.govt === 0 ? 5 : 0) + r.stab + mStab + (W.imm ? immStab(c) + immStill(c) : 0) - c.ruin * 14 + (c.merged ? 8 : 0);
+  const stT = 52 + (c.food - 50) * .45 + (c.culture - 40) * .12 - nW * 10 - (nat && nat.fr < .15 && nat.s < .3 ? 6 : 0) - (c.era >= 8 ? W.pollution * .1 : 0) + (c.govt === 0 ? 5 : 0) + r.stab + mStab + (c._.trv ? c._.trv.stab : 0) + (W.imm ? immStab(c) + immStill(c) : 0) - c.ruin * 14 + (c.merged ? 8 : 0);
   c.stability = clamp(c.stability + (stT - c.stability) * .07 * dt, 0, 100);
   const threat = alive().some(o => o !== c && relGet(c, o) < -40) ? 8 : 0;
   c.military = clamp(c.military + (14 + tr.mil + nW * 30 + c.era * 2.5 + threat - c.military) * .08 * dt, 0, 100);
@@ -1448,7 +1451,8 @@ function relationsTick() {
     if (hi >= 8 && hi <= 9 && lo >= 7) d -= 1.2;
     if (lo >= 10) d += .6;
     if (a.govt === 0 && b.govt === 0) d -= .3;
-    if (W.tradeUntil > W.simTime) d += 3;
+    if (W.tradeUntil > W.simTime) d += brdOf(a, b) ? 3 : 1;
+    d += TRV_WARM * trvF(a, b);
     if (a.trait === 'Mercantile' || b.trait === 'Mercantile') d += .8;
     if (a.govt === b.govt) d += .3;
     if (a.machine || b.machine) { relSet(a, b, -100); continue; }
@@ -1466,7 +1470,7 @@ function relationsTick() {
 // W.brd = { p: { 'a-b': { s, t, g, told, lt } }, ill: { civ: until } }. s: 0 closed, 1 guarded, 2 open, 3 allied; t: the sim second of the last
 // change; g: since when both have wanted an alliance (null: they do not); told: bits of the states already told; lt: last line told.
 // Each people wants a border of its own, by relations, need and character; the stricter wish wins. The player sets none of it.
-const BRD = [['Closed', 'war'], ['Guarded', 'trade'], ['Open', 'own'], ['Allied', 'green']], BRD_AT = [-38, 8, 65], BRD_EASE = 10, BRD_WAIT = 20, BRD_ALLY = 90, BRD_TELL = 150, BRD_ILL = 25;
+const BRD = [['Closed', 'war'], ['Guarded', 'trade'], ['Open', 'own'], ['Allied', 'green']], BRD_AT = [-38, 8, 65], BRD_EASE = 10, BRD_WAIT = 20, BRD_ALLY = 90, BRD_TELL = 400, BRD_ILL = 25;
 const BRD_TRAIT = { Mercantile: 16, Curious: 6, Devout: -12, Warlike: -14, Merged: 12 };
 const BRD_TXT = {
   0: ['{Civ} drive {other} from their paths and let none of them pass.', '{Civ} shut their gates to {other}. No traveller may pass.', '{Civ} close the border with {other} and turn back every traveller.'],
@@ -1485,6 +1489,8 @@ function brdWish(c, o) {
   if (c.food < 35) v += 10;
   if (c.era < MAXERA && c._.res && o._.res && ERAS[c.era + 1].key && !hasKey(c._.res, c.era + 1) && hasKey(o._.res, c.era + 1)) v += 10;
   if (c.stability < 30) v -= 12;
+  { const p = brdGet(c, o); if (p && p.inc > W.simTime) v -= 12; }
+  if (W.trv) { v -= Math.min(20, trvShock(c) * 150); if (trvSus(c)) v -= 45; }
   return v;
 }
 // the step that score asks for; a border eases only once the score is clear of the mark, so it does not flicker
@@ -1512,7 +1518,7 @@ function brdTick() {
     if (!contact(a, b)) { if (B.p[k]) B.p[k].g = null; continue; }
     let p = B.p[k];
     // a world saved before borders takes them from its relations; peoples that have just met begin wary
-    if (!p) { const A = brdAim(a, b, 1); p = B.p[k] = { s: first ? Math.min(2, A.to) : A.at ? 0 : 1, t: W.simTime, g: null, told: 0, lt: 0 }; if (!first) continue; }
+    if (!p) { const A = brdAim(a, b, 1); p = B.p[k] = { s: first ? Math.min(2, A.to) : A.at ? 0 : 1, t: W.simTime, g: null, told: 0, lt: 0, f: 0, inc: 0 }; if (!first) continue; }
     const A = brdAim(a, b, p.s);
     if (A.to < 3) p.g = null; else if (p.g == null) p.g = W.simTime;
     if (A.at) { if (p.s > 0) { const quiet = atWar(a, b) || p.s < 2; p.s = 0; if (!quiet) brdTell(a, b, p, 0); } p.t = W.simTime; continue; }
@@ -1531,9 +1537,186 @@ function sanBrd(d, ids) {
   if (!d || typeof d !== 'object') return null;
   const num = (v, a, b, def) => Number.isFinite(+v) && v != null ? clamp(+v, a, b) : def, obj = o => o && typeof o === 'object' ? o : {}, B = { p: {}, ill: {} };
   for (const [k, v] of Object.entries(obj(d.p)).slice(0, 800)) { const m = /^(\d+)-(\d+)$/.exec(k); if (!m || +m[1] >= +m[2] || !ids.has(+m[1]) || !ids.has(+m[2]) || !v || typeof v !== 'object') continue;
-    B.p[k] = { s: num(v.s, 0, 3, 1) | 0, t: num(v.t, -1e9, 1e12, 0), g: num(v.g, -1e9, 1e12, null), told: num(v.told, 0, 15, 0) | 0, lt: num(v.lt, -1e9, 1e12, 0) }; }
+    B.p[k] = { s: num(v.s, 0, 3, 1) | 0, t: num(v.t, -1e9, 1e12, 0), g: num(v.g, -1e9, 1e12, null), told: num(v.told, 0, 15, 0) | 0, lt: num(v.lt, -1e9, 1e12, 0), f: num(v.f, 0, 1, 0), inc: num(v.inc, -1e9, 1e12, 0) }; }
   for (const [k, v] of Object.entries(obj(d.ill))) if (/^\d+$/.test(k) && ids.has(+k) && Number.isFinite(+v)) B.ill[k] = clamp(+v, -1e9, 1e12);
   return B;
+}
+/* ---------- travel and exchange (TRV-02 to TRV-05) ---------- */
+// Traffic between two peoples is one saved number, W.brd.p[pair].f (0 to 1), set by their border, distance, age and size. Everything
+// else reads it: the few travellers drawn, food and knowledge, culture and migration, warmer relations and incidents.
+// W.trv = { for: { civ: { from: share of the people who came from there } }, sh: { civ: culture shock }, sus: { civ: until }, said: { key: t } }
+const freshTrv = () => ({ for: {}, sh: {}, sus: {}, said: {} });
+const TRV_F = [.02, .16, .55, 1], TRV_MAX = 16, TRV_LEARN = .32, TRV_TRADE = .06, TRV_FOOD = 9, TRV_WARM = .35, TRV_INC = .0011, TRV_INC_T = 40, TRV_SUS = 60, TRV_FMAX = .4, TRV_SHOCK = { Devout: 2, Warlike: 1.5, Curious: .5, Mercantile: .4, Merged: .2 };
+const trvF = (a, b) => { const p = brdGet(a, b); return p && contact(a, b) ? p.f || 0 : 0; };
+const trvSus = c => !!(W.trv && W.trv.sus[c.id] > W.simTime);
+const trvShock = c => (W.trv && W.trv.sh[c.id]) || 0;
+const trvFor = c => { const o = W.trv && W.trv.for[c.id]; let s = 0; if (o) for (const k in o) s += o[k]; return s; };
+const trvFlee = c => !c.machine && !careOf(c) ? (warsOf(c).length ? .5 : 0) + (c.food < 22 ? .8 : 0) + (brdIll(c) ? .3 : 0) : 0;
+function trvTop(c) { const o = W.trv && W.trv.for[c.id]; let best = null, bv = 0; if (o) for (const k in o) if (o[k] > bv && civById(+k)) { bv = o[k]; best = civById(+k); } return best ? { o: best, v: bv } : null; }
+function trvSay(key, gap) { const S = W.trv.said; if (S[key] != null && W.simTime - S[key] < gap) return false; S[key] = +W.simTime.toFixed(4); return true; }
+function trvAim(a, b, s) {
+  if (a.machine || b.machine) return 0;
+  const lo = Math.min(a.era, b.era), hi = Math.max(a.era, b.era), near = landIdx(a.x) === landIdx(b.x) ? 1 : hi < 7 ? .45 : hi < 9 ? .7 : .9;
+  const full = c => clamp(.4 + .6 * c.pop / (c._.K || c.pop), .4, 1);
+  return clamp(TRV_F[s] * near * (.3 + .7 * Math.min(1, lo / 8)) * Math.min(full(a), full(b)) * (W.tradeUntil > W.simTime && s > 0 ? 1.4 : 1), 0, 1);
+}
+// people move: the same number leaves one people and reaches the other
+function trvMove(from, to, m) {
+  m = Math.min(m, from.pop - Math.max(200, .2 * (from._.K || 0)), to.pop * .01); if (!(m > 0)) return 0;
+  from.pop -= m; to.pop += m;
+  const F = W.trv.for[to.id] || (W.trv.for[to.id] = {}), d = m / to.pop, d0 = F[from.id] || 0; F[from.id] = d0 + Math.min(d, Math.max(0, TRV_FMAX - trvFor(to)));
+  W.trv.sh[to.id] = Math.min(1, trvShock(to) + d * (TRV_SHOCK[to.trait] || 1)); return m;
+}
+function trvTick(dt) {
+  if (!W.brd) return; if (!W.trv) W.trv = freshTrv();
+  const T0 = W.trv, cs = alive(), X = new Map(cs.map(c => [c.id, { food: 0, sum: 0, learn: 0, top: [] }]));
+  for (const c of cs) { const F = T0.for[c.id]; if (F) for (const k in F) { F[k] *= 1 - .006 * dt; if (F[k] < .0005 || !civById(+k)) delete F[k]; } if (T0.sh[c.id]) { T0.sh[c.id] *= 1 - .025 * dt; if (T0.sh[c.id] < .0005) delete T0.sh[c.id]; } if (T0.sus[c.id] <= W.simTime) delete T0.sus[c.id]; }
+  for (const k of ['for', 'sh', 'sus']) for (const id in T0[k]) if (!cs.some(c => c.id === +id)) delete T0[k][id];
+  for (const k in T0.said) if (W.simTime - T0.said[k] > 800) delete T0.said[k];
+  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
+    const a = cs[i], b = cs[j], p = brdGet(a, b); if (!p) continue;
+    const s = brdOf(a, b); if (s == null) { p.f = Math.max(0, p.f - .1 * dt); continue; }
+    if (atWar(a, b) && p.f > .25) { // a war cuts a busy route: both sides feel it
+      for (const c of [a, b]) c.mods.push({ until: W.simTime + 30, food: -10 * p.f, techMul: 1 - .1 * p.f, stab: -4 * p.f, name: 'Trade cut off' });
+      if (trvSay('cut' + rk(a, b), 60)) log(fillT('The war cuts the busy roads between {civ} and {other}. Markets stand empty on both sides.', names(a, b)), 'war');
+      p.f = 0;
+    }
+    const aim = trvAim(a, b, s); p.f = aim < p.f && s === 0 ? Math.max(aim, p.f - .3 * dt * p.f - .01) : p.f + (aim - p.f) * Math.min(1, .05 * dt);
+    const f = p.f, xa = X.get(a.id), xb = X.get(b.id);
+    if (f > .03) {
+      xa.top.push([f, b]); xb.top.push([f, a]); xa.sum += f; xb.sum += f;
+      // food goes from the well fed to the hungry
+      const df = a.food - b.food; if (Math.abs(df) > 8) { const q = f * clamp(df / 100, -.6, .6) * 22; if (q > 0) { xb.food += q; xa.food -= q * .5; } else { xa.food -= q; xb.food += q * .5; } }
+      // the less advanced learn from the more advanced, less and less as they catch up
+      const ga = b.era + b.tech / 100 - a.era - a.tech / 100, learn = (c, g) => f * Math.min(1, g / 2) * TRV_LEARN * (c.trait === 'Curious' ? 1.2 : c.trait === 'Devout' ? .85 : 1);
+      if (ga > 0) xa.learn = Math.max(xa.learn, learn(a, ga)); else if (ga < 0) xb.learn = Math.max(xb.learn, learn(b, -ga));
+    }
+    if (!careBlocks(a, b) && !a.machine && !b.machine) { trvPeople(a, b, s, f, dt); trvIncident(a, b, p, s, f, dt); }
+  }
+  for (const c of cs) { if (c.machine || careOf(c)) continue; const fl = trvFlee(c); if (fl > 0) trvRefugees(c, fl, dt); }
+  for (const c of cs) { const x = X.get(c.id), k = Math.min(1, x.sum), boom = W.tradeUntil > W.simTime ? 2 : 1;
+    const sh = trvShock(c); x.top.sort((p, q) => q[0] - p[0]);
+    c._.trv = { food: clamp(x.food, -TRV_FOOD, TRV_FOOD) + 2 * k, learn: Math.min(TRV_LEARN, x.learn), tech: (1 + TRV_TRADE * k * boom) * (1 + Math.min(TRV_LEARN, x.learn)), cul: Math.min(8, 25 * trvFor(c)), stab: 2 * k - Math.min(16, sh * 130), top: x.top.slice(0, 3) };
+    if (sh > .05 && !careOf(c) && !c.machine && trvSay('shock' + c.id, 450)) { const t = trvTop(c); if (t) { log(fillT({ Devout: 'Priests of {civ} preach against the foreign ways of {other}, and crowds gather at the temples.', Warlike: 'Veterans of {civ} march against the strangers from {other} in their streets.' }[c.trait] || 'Many among {civ} fear that their old ways are drowning in those of {other}.', names(c, t.o)), 'event'); queueReaction(c, 'unrest'); } } }
+}
+function trvPeople(a, b, s, f, dt) {
+  if (f > .03) for (const [c, o] of [[a, b], [b, a]]) { // settlers, students and traders who stay
+    const F = W.trv.for[c.id] || (W.trv.for[c.id] = {}), d = .0004 * f * dt * clamp(o.pop / c.pop, .2, 1.5); F[o.id] = (F[o.id] || 0) + Math.min(d, Math.max(0, TRV_FMAX - trvFor(c))); W.trv.sh[c.id] = Math.min(1, trvShock(c) + d * (TRV_SHOCK[c.trait] || 1));
+  }
+  if (s >= 2) { // workers move to richer lands
+    const v = c => (c.food + c.stability) / 200 + c.era * .12, dv = v(a) - v(b), [from, to] = dv > 0 ? [b, a] : [a, b];
+    if (Math.abs(dv) > .12) { const m = trvMove(from, to, Math.min(from.pop * .0012 * f * Math.min(1, Math.abs(dv)) * dt, to.pop * .0006 * dt)); if (m > to.pop * .0002 && Math.abs(dv) > .3 && trvSay('work' + rk(a, b), 700)) log(fillT('Workers leave {civ} for a better life among {other}.', names(from, to)), 'react'); }
+    if (f > .15 && trvFor(a) + trvFor(b) > .08 && Math.random() < .0012 * dt && trvSay('fest' + rk(a, b), 300)) {
+      const [c, o] = Math.random() < .5 ? [a, b] : [b, a]; c.culture = Math.min(100, c.culture + 6); o.culture = Math.min(100, o.culture + 3); relAdd(a, b, 4);
+      log(fillT('A festival of the songs and dishes of {other} fills the towns of {civ}.', names(c, o)), 'react'); V.fx.push({ type: 'sparkle', x: c.x, r: 160, t0: V.t, dur: 6 }); }
+  }
+}
+function trvRefugees(c, fl, dt) {
+  const to = alive().filter(o => o !== c && !o.machine && !atWar(c, o) && !careOf(o) && brdOf(c, o) != null && o.food > 25).map(o => [o, [.15, .5, 1, 1][brdOf(c, o)]]);
+  const w = to.reduce((s, q) => s + q[1], 0); if (!w) return; let m = 0, main = null;
+  for (const [o, q] of to) { const n = trvMove(c, o, Math.min(c.pop * .0012 * fl * q / to.length * dt, o.pop * .001 * dt)); m += n; if (n > 0 && (!main || q > main[1])) main = [o, q]; }
+  if (main && m > c.pop * .0002 && trvSay('ref' + c.id, 600)) log(fillT(main[1] < .3 ? 'Refugees from {civ} slip by night across the closed border of {other}.' : 'Refugees from {civ} cross the border of {other} with what they can carry.', names(c, main[0])), 'event');
+}
+// TRV-05 what goes wrong where many meet
+function trvIncident(a, b, p, s, f, dt) {
+  if (s === 0 || f < .05 || Math.random() >= TRV_INC * (.3 + f) * dt * (a.trait === 'Warlike' || b.trait === 'Warlike' ? 1.6 : 1)) return;
+  trvIncRun(a, b, null);
+}
+function trvIncRun(a, b, kind) {
+  const ahead = a.era * 100 + a.tech >= b.era * 100 + b.tech ? a : b, behind = ahead === a ? b : a, war = a.trait === 'Warlike' ? a : b.trait === 'Warlike' ? b : null, low = a.stability < b.stability ? a : b;
+  const pool = [['envoy', 1 + (low.stability < 40 ? 1 : 0)], ['spy', (ahead.era >= 3 ? 1 : 0) * (war ? 2 : 1)], ['steal', ahead.era >= 5 && ahead.era * 100 + ahead.tech > behind.era * 100 + behind.tech + 25 ? 1.2 : 0], ['plague', a.era < 11 && b.era < 11 ? 1.8 : 0]];
+  let r = Math.random() * pool.reduce((t, q) => t + q[1], 0); if (!kind) for (const [k, v] of pool) { r -= v; if (r <= 0) { kind = k; break; } }
+  kind = kind || 'envoy'; let x = a, y = b, hit = 20;
+  if (kind === 'envoy') { [x, y] = low === a ? [a, b] : [b, a]; hit = 26; log(fillT(['Strangers of {other} are killed at the fires of {civ}.', 'An envoy of {other} is murdered in the lands of {civ}.', 'An ambassador of {other} is assassinated in a city of {civ}.'][x.era < 2 ? 0 : x.era < 8 ? 1 : 2], names(x, y)), 'event'); queueReaction(y, 'threat'); }
+  else if (kind === 'spy') { [x, y] = war ? [war, war === a ? b : a] : [behind, ahead]; log(fillT('A spy of {civ} is unmasked among the travellers in the lands of {other}.', names(x, y)), 'event'); x.military = Math.min(100, x.military + 3); }
+  else if (kind === 'steal') { [x, y] = [behind, ahead]; log(fillT('Travellers from {civ} carry home the secret of an invention of {other}.', names(x, y)), 'event'); if (x.era < y.era) addTech(x, 6); else addTech(x, Math.max(0, Math.min(6, y.tech - x.tech))); hit = 16; }
+  else { [x, y] = Math.random() < .5 ? [a, b] : [b, a]; const k = [.5, .8, .9, 1, 1, 1.1, 1.25, .9, .6, .35, .15, .08][Math.min(11, y.era)]; applyFx(y, { pop: -.1, stability: -8 }, k); W.brd.ill[y.id] = W.simTime + BRD_ILL; hit = 10; log(fillT('A sickness travels with the caravans of {civ} and breaks out among {other}.', names(x, y)), 'event'); queueReaction(y, 'loss'); V.fx.push({ type: 'sickness', x: y.x, r: 200, t0: V.t, dur: 8 }); }
+  relAdd(a, b, -hit); const p = brdGet(a, b); if (p) p.inc = W.simTime + TRV_INC_T;
+  return { kind, x, y };
+}
+const TRV_RUN = {
+  fair(ev, x) { const c = civAt(x) || nearestCiv(x, 260); if (!c || c.machine) { toast('Click inside the lands of a people.'); return false; }
+    const g = alive().filter(o => o !== c && !o.machine && brdOf(c, o) != null), yes = g.filter(o => !atWar(c, o) && Math.random() < clamp(.75 + (relGet(c, o) + (BRD_TRAIT[o.trait] || 0)) / 100, .05, 1)), k = simPow(c, ev);
+    if (!yes.length) { c.culture = Math.min(100, c.culture + 3); log(fillT('{Civ} hold a great fair, but no strangers come.', names(c)), 'event'); return true; }
+    c.culture = Math.min(100, c.culture + 8 * k); for (const o of yes) { o.culture = Math.min(100, o.culture + 4); relAdd(c, o, 16 * k); const p = brdGet(c, o); if (p) p.inc = 0; }
+    log(`${fillT('{Civ} hold a great fair.', names(c))} Traders and singers come from ${listHTML(yes)}${yes.length < g.length ? ', and others stay away' : ''}.`, 'event'); queueReaction(c, 'boom'); return true; },
+  envoy(ev, x) { const c = civAt(x) || nearestCiv(x, 260); if (!c || c.machine) { toast('Click inside the lands of a people.'); return false; }
+    const o = alive().filter(q => q !== c && !q.machine && contact(c, q) && !atWar(c, q)).sort((p, q) => relGet(c, p) - relGet(c, q))[0]; if (!o) { toast('They know no people at peace to send an envoy to.'); return false; }
+    const no = clamp(.15 + (relGet(c, o) < -30 ? .3 : 0) + ({ Warlike: .15, Devout: .05, Mercantile: -.12, Curious: -.08 }[o.trait] || 0) + (trvSus(o) ? .3 : 0), 0, .9);
+    if (Math.random() < no) { relAdd(c, o, -5); log(fillT('{Civ} send an envoy to {other}, who turn the envoy away at the border.', names(c, o)), 'event'); return true; }
+    relAdd(c, o, 28 * simPow(c, ev)); const p = brdGet(c, o); if (p) p.inc = 0; log(fillT('{Civ} send an envoy to {other}. Gifts are given, and old quarrels set aside.', names(c, o)), 'event'); return true; },
+  borderinc(ev, x) { const c = civAt(x) || nearestCiv(x, 260); if (!c || c.machine) { toast('Click inside the lands of a people.'); return false; }
+    const o = nearestNeighbour(c, q => !atWar(c, q) && !q.machine); if (!o) { toast('They have no neighbour they can reach.'); return false; }
+    if (o.trait === 'Mercantile' && Math.random() < .5) { relAdd(c, o, -5); log(fillT('Blood is shed on the border between {civ} and {other}, but {other} accept a payment and let it rest.', names(c, o)), 'event'); return true; }
+    relAdd(c, o, -28 * simPow(c, ev)); const p = brdGet(c, o); if (p) p.inc = W.simTime + TRV_INC_T; log(fillT('Blood is shed on the border between {civ} and {other}, and each blames the other.', names(c, o)), 'event'); queueReaction(o, 'threat'); return true; },
+  suspicion(ev, x) { const c = civAt(x) || nearestCiv(x, 260); if (!c || c.machine) { toast('Click inside the lands of a people.'); return false; }
+    if (!W.trv) W.trv = freshTrv(); W.trv.sus[c.id] = W.simTime + TRV_SUS * (c.trait === 'Curious' ? .4 : c.trait === 'Mercantile' ? .7 : 1) * simPow(c, ev);
+    log(fillT('Rumours run through {civ} that strangers carry knives and curses. Doors close, and travellers are watched.', names(c)), 'event'); return true; } };
+// TRV-02 the travellers that are drawn: a handful, for show; the numbers behind them are in the traffic
+const TRV_KIND = { merchant: ['Merchant', 'goods to sell'], scholar: ['Scholar', 'books and ideas'], pilgrim: ['Pilgrim', 'prayers and stories'], tourist: ['Tourist', 'curiosity'], family: ['Family', 'all they own, to settle'], refugee: ['Refugees', 'what they could save'], smuggler: ['Smuggler', 'goods hidden from the guards'] };
+const TRV_LOOK = { merchant: '#b8863c', scholar: '#4d6f9e', pilgrim: '#e6dfcc', tourist: '#c9583f', family: '#6f8f55', refugee: '#75695c', smuggler: '#2d2f38' };
+function trvKind(from, to, s) {
+  if (s <= 0) return trvFlee(from) > 0 && Math.random() < .6 ? 'refugee' : 'smuggler';
+  if (trvFlee(from) > .4 && Math.random() < .5) return 'refugee'; if (s === 1) return 'merchant';
+  const P = [['merchant', from.trait === 'Mercantile' ? 4 : 2], ['scholar', from.trait === 'Curious' ? 3 : 1], ['pilgrim', from.trait === 'Devout' || to.trait === 'Devout' ? 2.5 : .3], ['tourist', from.era >= 8 ? 2 : 0], ['family', s === 3 ? 1.5 : .3]];
+  let r = Math.random() * P.reduce((t, q) => t + q[1], 0); for (const [k, v] of P) { r -= v; if (r <= 0) return k; } return 'merchant';
+}
+function trvMode(from, to, kind) {
+  const e = from.era, sea = landIdx(from.x) !== landIdx(to.x), poor = kind === 'refugee' || kind === 'smuggler';
+  if (sea) return e >= 12 && !poor ? 'shuttle' : e >= 9 && !poor ? 'plane' : 'foot'; // on foot: they take a ship where there is sea
+  if (poor) return 'foot'; if (e >= 8) return kind === 'merchant' || kind === 'tourist' ? 'train' : 'car'; return kind === 'merchant' && e >= 2 ? 'cart' : 'foot';
+}
+function trvSpawn(from, to, s, kind) {
+  kind = kind || trvKind(from, to, s); const mode = trvMode(from, to, kind), jit = rand(-40, 40);
+  const t = { from: from.id, to: to.id, kind, mode, x: wrapX(from.x + jit), y: 100 + rand(-15, 15), tx: wrapX(to.x + rand(-30, 30)), dir: 1, ph: rand(0, 6), sk: pick(SKIN), era: from.era, back: false, t0: V.t }; V.trav.push(t); return t;
+}
+function trvAgents(dt) {
+  if (!V.trav) V.trav = []; const L = V.trav;
+  V.travT = (V.travT || 0) - dt;
+  if (V.travT <= 0 && W.brd && !(voyUnder && voyUnder())) { V.travT = .8; const cs = alive(), P = []; let sum = 0;
+    for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) { const a = cs[i], b = cs[j], s = brdOf(a, b); if (s == null || a.machine || b.machine) continue;
+      for (const [x, y] of [[a, b], [b, a]]) { const w = trvF(a, b) + (trvFlee(x) > 0 && !atWar(a, b) ? .08 : 0); if (w > .005) { P.push([w, x, y, s]); sum += w; } } }
+    if (P.length && L.length < Math.min(TRV_MAX, 1 + Math.ceil(sum * 4)) && Math.random() < Math.min(1, .15 + sum)) { let r = Math.random() * sum; for (const [w, x, y, s] of P) { r -= w; if (r <= 0) { trvSpawn(x, y, s); break; } } } }
+  for (let i = L.length - 1; i >= 0; i--) { const t = L[i], a = civById(t.from), b = civById(t.to);
+    if (!a || !b || !a.alive || !b.alive || a.machine || b.machine || V.t - t.t0 > 400 || voyUnder()) { L.splice(i, 1); continue; }
+    if (!t.back && t.kind !== 'refugee' && t.kind !== 'smuggler' && brdOf(a, b) === 0) { t.back = true; t.tx = wrapX(a.x); } // turned back at a closed border
+    const d = wrapD(t.tx - t.x), wet = gy(t.x) > seaY() - 1; t.dir = d < 0 ? -1 : 1;
+    const v = { plane: 110, shuttle: 150, train: 70, car: 48, cart: 24 }[t.mode] || (wet ? 40 : 20), m = v * dt; t.ph += dt * 14;
+    if (Math.abs(d) <= m + 1) { L.splice(i, 1); continue; } t.x = wrapX(t.x + t.dir * m); }
+}
+function trvName(t) { const k = TRV_KIND[t.kind][0]; return t.mode === 'cart' ? k + '’s caravan' : k; }
+function drawTravellers(x0, x1) {
+  for (const t of V.trav || []) { if (t.x < x0 - 60 || t.x > x1 + 60) continue; const a = civById(t.from), b = civById(t.to); if (!a || !b) continue;
+    const d = { name: trvName(t), c: a, to: b, t }, wet = gy(t.x) > seaY() - 1; V.travDrawn = (V.travDrawn || 0) + 1;
+    if (t.mode === 'plane' || t.mode === 'shuttle') { if (t.mode === 'plane') drawPlane(t, Math.min(10, Math.max(9, t.era))); else { const y = t.y, q = t.dir; P([t.x - 11 * q, y + 2, t.x + 8 * q, y + 2, t.x + 13 * q, y, t.x + 6 * q, y - 3, t.x - 8 * q, y - 3], '#e8ecef'); P([t.x - 9 * q, y - 3, t.x - 12 * q, y - 8, t.x - 5 * q, y - 3], a.color); GL.push({ x: t.x - 12 * q, y, r: 8, c: '150,200,255', a: .8 }); } pk(t.x - 13, t.y - 9, t.x + 13, t.y + 5, 0, 'trav', d); continue; }
+    if (wet) { drawShip(t, t.era, a.color); pk(t.x - 24, seaY() - 30, t.x + 24, seaY() + 4, 0, 'trav', d); continue; }
+    const y = gy(t.x);
+    if (t.mode === 'train') { drawTrain(t, t.era); pk(Math.min(t.x, t.x - t.dir * 52) - 8, y - 14, Math.max(t.x, t.x - t.dir * 52) + 8, y, 0, 'trav', d); continue; }
+    if (t.mode === 'cart' || t.mode === 'car') { drawAgent({ kind: t.mode, x: t.x, dir: t.dir, ph: t.ph, col: a.color }, a); R(t.x - 5, y - 12, 1, 5, '#3a3028'); P([t.x - 4, y - 12, t.x + 2, y - 10.6, t.x - 4, y - 9], a.color); pk(t.x - 8, y - 13, t.x + 14, y, 0, 'trav', d); continue; }
+    const n = t.kind === 'family' ? 3 : t.kind === 'refugee' ? 4 : 1;
+    for (let i = 0; i < n; i++) { const px = t.x - t.dir * i * 7; drawPerson({ x: px, ph: t.ph + i, dir: t.dir, sk: t.sk, cl: TRV_LOOK[t.kind] }, t.era, TRV_LOOK[t.kind], t.kind === 'pilgrim' ? 'spear' : null); if (t.kind !== 'tourist') { const py = gy(px); R(px - t.dir * 3.4 - 1.2, py - 9, 2.4, 3.6, '#6b5038'); } }
+    pk(Math.min(t.x, t.x - t.dir * (n - 1) * 7) - 4, y - 15, Math.max(t.x, t.x - t.dir * (n - 1) * 7) + 4, y + 1, 0, 'trav', d); }
+}
+// TRV-04 foreign quarters: houses of the capital lived in, and at last built, as the newcomers are used to
+const trvQ = c => { if (c.machine || !W.trv) return ''; const t = trvTop(c); return t && t.v >= .03 ? t.o.id + ':' + (t.v >= .12 ? 3 : t.v >= .07 ? 2 : 1) : ''; };
+function trvQuarter(c) {
+  const t = trvQ(c); if (!t || !c._.items) return; const [id, lv] = t.split(':').map(Number), o = civById(id); if (!o) return;
+  const hs = c._.items.filter(b => b.k === 0 && BORROW_OK(b)), mark = (PLAN[c.era] || {}).mark; let n = 0, i = 0;
+  for (const b of hs) { if (b.t === mark) continue; i++; if (i % 2 || n >= lv * 2) continue; n++; b.fo = id; if (lv >= 2 && Math.abs(o.era - c.era) <= 2 && !o.machine) { const F = PLAN[o.era].fill.filter(t2 => !['field', 'cooling', 'pen', 'fire', 'wall', 'rack'].includes(t2) && DRAW[t2]); if (F.length) { b.was = b.t; b.t = F[b.s % F.length]; } } }
+}
+const BORROW_OK = b => !['field', 'cooling', 'pen', 'fire', 'wall', 'rack'].includes(b.t);
+function drawQuarters(c, x0, x1) {
+  for (const b of c._.items) { if (b.fo == null || b.x > x1 || b.x + b.w < x0) continue; const o = civById(b.fo); if (!o) continue; const y = b.base - Math.min(b.h, 16), x2 = b.x + b.w;
+    V.quartDrawn = (V.quartDrawn || 0) + 1; Ln(b.x, y, x2, y + 1, '#3a3028', .7); for (let x = b.x + 2; x < x2 - 2; x += 5) P([x, y + .4, x + 3, y + .4, x + 1.5, y + 4], o.color); }
+}
+function trvLine(c) { const t = c._.trv; if (!t || !t.top.length) return ''; const ex = t.top.map(([f, o]) => { const df = o.food - c.food, g = o.era + o.tech / 100 - c.era - c.tech / 100, w = [df > 8 ? 'food in' : df < -8 ? 'food out' : '', g > .25 ? 'learns from them' : g < -.25 ? 'teaches them' : ''].filter(Boolean).join(', '); return `<span style="color:${o.color}">${esc(o.name)}</span>${w ? ' (' + w + ')' : ''}`; }); return 'Main partners: ' + ex.join(' · ') + (trvFor(c) >= .02 ? ` · ${Math.round(trvFor(c) * 100)}% foreign-born` : ''); }
+function sanTrv(d, ids) {
+  if (!d || typeof d !== 'object') return null; const T1 = freshTrv(), obj = o => o && typeof o === 'object' ? o : {}, ok = k => /^\d+$/.test(k) && ids.has(+k);
+  for (const [k, v] of Object.entries(obj(d.for))) if (ok(k)) { T1.for[k] = {}; for (const [q, x] of Object.entries(obj(v)).slice(0, 40)) if (ok(q) && Number.isFinite(+x)) T1.for[k][q] = clamp(+x, 0, TRV_FMAX); const t = Object.values(T1.for[k]).reduce((m, x) => m + x, 0); if (t > TRV_FMAX + .02) for (const q in T1.for[k]) T1.for[k][q] *= TRV_FMAX / t; }
+  for (const [k, v] of Object.entries(obj(d.sh))) if (ok(k) && Number.isFinite(+v)) T1.sh[k] = clamp(+v, 0, 1);
+  for (const [k, v] of Object.entries(obj(d.sus))) if (ok(k) && Number.isFinite(+v)) T1.sus[k] = clamp(+v, -1e9, 1e12);
+  for (const [k, v] of Object.entries(obj(d.said)).slice(0, 400)) if (/^[a-z]+[\d-]+$/.test(k) && Number.isFinite(+v)) T1.said[k] = clamp(+v, -1e9, 1e12);
+  return T1;
 }
 function doomsday() {
   const nuc = alive().filter(hasBomb); if (!nuc.length) return null;
@@ -1760,7 +1943,7 @@ const SPECIAL = {
     if (ev.id === 'plague' && W.brd) for (const t of targets) if (t.c) W.brd.ill[t.c.id] = W.simTime + BRD_ILL;
     const first = targets[0] && targets[0].c; if (!first) return;
     for (const c of alive()) {
-      if (c === first || targets.some(t => t.c === c) || atWar(first, c) || !contact(first, c) || relGet(first, c) < 5) continue;
+      if (c === first || targets.some(t => t.c === c) || atWar(first, c) || !brdOf(first, c) || relGet(first, c) < 5) continue;
       V.later.push({ at: W.simTime + rand(4, 8), fn() { if (!c.alive) return; if (ev.id === 'plague' && W.brd) W.brd.ill[c.id] = W.simTime + BRD_ILL; applyFx(c, ev.fx, (ev.scale ? ev.scale[c.era] : 1) * .45); log(fillT(`The ${ev.name.toLowerCase()} spreads along the trade roads to {civ}.`, names(c)), 'event'); queueReaction(c, 'loss'); } });
     }
   } },
@@ -1778,6 +1961,7 @@ const SPECIAL = {
     log(txt(TRADE_TXT, maxEra()), 'event');
     for (const c of cs) { c.food = Math.min(100, c.food + 10); const best = cs.reduce((m, o) => o !== c && !atWar(c, o) && contact(c, o) ? Math.max(m, o.era) : m, 0); addTech(c, best > c.era ? 22 : 8); queueReaction(c, 'boom'); }
     V.fx.push({ type: 'sparkle', x: null, r: 0, t0: V.t, dur: 6 }); return true; } },
+  fair: { run: TRV_RUN.fair }, envoy: { run: TRV_RUN.envoy }, borderinc: { run: TRV_RUN.borderinc }, suspicion: { run: TRV_RUN.suspicion },
   migration: { run(ev, x) {
     if (x == null || !isLand(x)) { toast('Choose land, not water.'); return false; }
     const c = civAt(x);
@@ -2049,7 +2233,7 @@ function step(dt) {
   for (const c of cs) if (c.alive) updateCiv(c, dt);
   updateTerritories(dt);
   updateWars(dt);
-  W._relT = (W._relT || 0) + dt; if (W._relT >= 2) { W._relT -= 2; relationsTick(); brdTick(); }
+  W._relT = (W._relT || 0) + dt; if (W._relT >= 2) { W._relT -= 2; relationsTick(); brdTick(); trvTick(2); }
   for (let i = W.reactQ.length - 1; i >= 0; i--) { const q = W.reactQ[i]; if (q.at <= W.simTime) { W.reactQ.splice(i, 1); const c = civById(q.cid); if (c && c.alive) doReaction(c, q.s); } }
   for (let i = V.later.length - 1; i >= 0; i--) if (V.later[i] && V.later[i].at <= W.simTime) { const f = V.later[i].fn; V.later.splice(i, 1); f(); }
   if (UI.random && W.simTime >= W.nextRandom) { W.nextRandom = W.simTime + rand(20, 36); randomEvent(); }
@@ -2886,7 +3070,7 @@ function riseAgain() {
   const dark = F.ended === 'longnight' && W.ngt && W.ngt.dark;
   for (const c of alive()) { const k = keepStart(c), ne = ngtStartEra(c); if (ne != null && ne > k.era) { k.era = ne; k.tech = Math.max(k.tech, 30); log(fillT(`From the archive in their land, {civ} relearn what the world forgot, and begin again in the ${ERAS[ne].name}.`, names(c)), 'world'); } c.era = k.era; c.tech = k.tech; c.pop = rand(1500, 4000) * k.popK; c.food = k.food; c.fallEra = null; c.stability = 50; c.military = 10; c.culture = 25; c.reached = { [c.era]: Math.round(W.year) }; c.threshold = false; c.nuclear = false; c.bunker = 0; c.closed = 0; c.mods = []; c.ruin = 0; c.mach = 0; c.machSaid = 0; c.aiBan = 0; c.aiNext = null; }
   if (W.grey) { W.grey.live = false; if (!W.grey.done) W.grey.done = 'fell'; }
-  W.wars = []; W.brd = { p: {}, ill: {} }; W.mw = null; W.topEra = 0; W.thresholdNoted = false; W.pollution = 0; W.tempShift *= .3; W.sig = null; W.nukeT = null; W.acts = 0; W.lastWarT = W.simTime;
+  W.wars = []; W.brd = { p: {}, ill: {} }; W.trv = freshTrv(); W.mw = null; W.topEra = 0; W.thresholdNoted = false; W.pollution = 0; W.tempShift *= .3; W.sig = null; W.nukeT = null; W.acts = 0; W.lastWarT = W.simTime;
   W.winter = null; W.pandemic = null; W.hot = { on: false, acc: 0, t0: 0, nextMig: 0 }; W.seaRise = W.seaRise || 0; W.eng = null; W.voy = null; W.asc = null; W.gdn = null; W.sil = null; W.sim = null; W.ngt = null; W.geo = null; W.fc = null; W.imm = null; W.occ = null; W.tb = null;
   W.fates = freshFates(); W.fates.cycle = cyc; W.fates.hist = hist;
   if (dark) { W.yOff = (W.yOff || 0) + dark.L; W.year = clockYear(W.simTime) + W.yOff; log(`${fmtSpan(dark.L)} pass in darkness. ${dark.s ? 'Here and there the archives are found again, and their glass pages read.' : 'When the night lifts, no one remembers there was ever a day.'}`, 'world'); }
@@ -3417,7 +3601,7 @@ function sanSil(d) {
 // SIM_HAND they suspect a hand behind history (stage 2, a mod by character). simSus(c) = seen / SIM_HAND; the mean feeds the Watcher.
 const SIM_ERA = 9, SIM_NOTE = 10, SIM_HAND = 25, SIM_FORGET = 900, SIM_ARCH = .35, SIM_FAR = .35;
 const SIM_TRAIT = { Curious: 1.3, Devout: 1.2, Merged: 1.5, Mercantile: .9, Warlike: .7 };
-const SIM_GEN = ['inventor', 'prophet', 'golden', 'rebirth'], SIM_BAD = ['wildfire', 'locusts', 'extinction', 'oilspill', 'bioplague'];
+const SIM_GEN = ['inventor', 'prophet', 'golden', 'rebirth'], SIM_BAD = ['wildfire', 'locusts', 'extinction', 'oilspill', 'bioplague', 'borderinc', 'suspicion'];
 const SIM_KIND = { dis: ['disaster', 'disasters'], gen: ['genius', 'geniuses'], el: ['thing that appeared from nowhere', 'things that appeared from nowhere'], odd: ['other strange turn', 'other strange turns'] };
 const SIM_STAGE = ['counting the signs', 'see a pattern in the signs', 'suspect a hand behind history'];
 // by character, what suspecting a hand does to a people
@@ -3465,8 +3649,8 @@ function simTick(dt) {
 // Merged questions, Mercantile bargains, Warlike defiance. Each message is a chronicle line addressed to you and kept in W.sim.msgs
 // (for SIM-03 replies); a people's first message, and pleas, also show as a banner (at most one every SIM_BAN).
 const SIM_MSG = 150, SIM_URGENT = 30, SIM_REC = 150, SIM_QUIET = 300, SIM_BAN = 90, SIM_MSGS = 40;
-const SIM_GIFT = ['golden', 'rebirth', 'greenrev', 'peace', 'trade', 'replant', 'rewild', 'summit'];
-const SIM_NOUN = { drought: 'the droughts', flood: 'the floods', iceage: 'the cold', volcano: 'the fire mountains', quake: 'the earthquakes', meteor: 'the falling stars', plague: 'the plagues', wildfire: 'the fires', locusts: 'the locusts', extinction: 'the dying of the animals', oilspill: 'the poisoned seas', flare: 'the storms from the Sun', cstrike: 'the strikes on our colonies', lsfail: 'the failing air in our colonies', debris: 'the falling wreckage', comet: 'the comets', supervolcano: 'the great eruption', asteroid: 'the killer stone', bioplague: 'the made plagues' };
+const SIM_GIFT = ['golden', 'rebirth', 'greenrev', 'peace', 'trade', 'replant', 'rewild', 'summit', 'fair', 'envoy'];
+const SIM_NOUN = { borderinc: 'the blood on our borders', suspicion: 'the whispers that set us against strangers', drought: 'the droughts', flood: 'the floods', iceage: 'the cold', volcano: 'the fire mountains', quake: 'the earthquakes', meteor: 'the falling stars', plague: 'the plagues', wildfire: 'the fires', locusts: 'the locusts', extinction: 'the dying of the animals', oilspill: 'the poisoned seas', flare: 'the storms from the Sun', cstrike: 'the strikes on our colonies', lsfail: 'the failing air in our colonies', debris: 'the falling wreckage', comet: 'the comets', supervolcano: 'the great eruption', asteroid: 'the killer stone', bioplague: 'the made plagues' };
 const SIM_LINES = {
   plea: ['Whoever you are: stop {dis}. We have done nothing to deserve them.', '{Dis} again. If you can hear us, let them end.', 'We will do whatever you ask. Only stop {dis}.'],
   threat: ['We know it was you who sent {dis}. Strike us again and we will learn how to strike back.', 'Send {dis} if you like. We are still here, and we are looking for you.'],
@@ -4926,10 +5110,10 @@ const hasRes = (c, t) => W.elements.some(e => e.type === t && e.x >= c.l && e.x 
 function coastSide(c) { const L = landOf(c.x); return (c.l <= L.l + 220 ? 1 : 0) + (c.r >= L.r - 220 ? 2 : 0); }
 function ensureLayout(c) {
   const tier = tierOf(c), st = sitesOf(c);
-  const sig = `${c.machine ? 'M' : c.merged ? 'N' : ''}${resOn() ? 'R' : ''}${c.era}|${tier}|${st.join(',')}|${Math.round(c.l / 90)}|${Math.round(c.r / 90)}|${V.tver}|${hasRes(c, 'uranium')}|${coastSide(c)}|${W.gdn ? Math.round(gdnOf(c) * 4) : 0}`;
+  const sig = `${c.machine ? 'M' : c.merged ? 'N' : ''}${resOn() ? 'R' : ''}${c.era}|${tier}|${st.join(',')}|${Math.round(c.l / 90)}|${Math.round(c.r / 90)}|${V.tver}|${hasRes(c, 'uranium')}|${coastSide(c)}|${W.gdn ? Math.round(gdnOf(c) * 4) : 0}|${trvQ(c)}`;
   if (c._.sig === sig) return;
   c._.sig = sig;
-  buildLayout(c, tier, st);
+  buildLayout(c, tier, st); trvQuarter(c);
   // GDN-01: a Garden people's towers come down to the height of the trees, in quarter steps
   const gq = W.gdn ? Math.round(gdnOf(c) * 4) / 4 : 0; if (gq > 0 && c._.items) for (const b of c._.items) if (b.h > 34) b.h = Math.round(Math.max(34, b.h * (1 - .7 * gq)));
   // OCC-03: in the reservation nothing is built taller than a village house or chapel
@@ -5739,7 +5923,8 @@ function drawWorld(o, x0, x1) {
     const rd = c._.road;
     if (rd && rd[1] > x0 && rd[0] < x1) { const a0 = Math.max(rd[0], x0), a1 = Math.min(rd[1], x1); o.strokeStyle = c.era < 8 ? '#8b7a5d' : c.era < 10 ? '#2f2b29' : '#4a4d52'; o.lineWidth = c.era < 8 ? 1.6 : 2.4; o.beginPath(); for (let x = a0; x <= a1; x += 6) { const y = gy(x) - .4; x === a0 ? o.moveTo(x, y) : o.lineTo(x, y); } o.stroke(); if (c.era >= 8 && c.era < 10) for (let x = a0; x <= a1; x += 5) R(x, gy(x) - 1.2, 1, 2.2, '#5a4636'); }
     const gk = W.gdn ? gdnOf(c) : 0;
-    for (const b of c._.items) { if (b.x + b.w < x0 || b.x > x1) continue; if (c.ruin > .05 && b.t !== 'field' && h01(b.s ^ 0x5bd1) < c.ruin) drawRuin(b, c); else if (W.asc && ascDark(c, b)) { DARKB = true; const nL = LT.length, nG = GL.length; (DRAW[b.t] || DRAW.hut)(b, c); LT.length = nL; GL.length = nG; DARKB = false; o.save(); o.globalCompositeOperation = 'source-atop'; o.fillStyle = 'rgba(14,16,22,.55)'; o.fillRect(b.x - 2, b.base - b.h - 4, b.w + 4, b.h + 4); o.restore(); const ov = ascOver(c, b); if (ov > .02) drawOvergrowth(b, ov); } else { (DRAW[b.t] || DRAW.hut)(b, c); if (gk) drawGarden(b, gk); } }
+    for (const b of c._.items) { if (b.x + b.w < x0 || b.x > x1) continue; if (c.ruin > .05 && b.t !== 'field' && h01(b.s ^ 0x5bd1) < c.ruin) drawRuin(b, c); else if (W.asc && ascDark(c, b)) { DARKB = true; const nL = LT.length, nG = GL.length; (DRAW[b.t] || DRAW.hut)(b, c); LT.length = nL; GL.length = nG; DARKB = false; o.save(); o.globalCompositeOperation = 'source-atop'; o.fillStyle = 'rgba(14,16,22,.55)'; o.fillRect(b.x - 2, b.base - b.h - 4, b.w + 4, b.h + 4); o.restore(); const ov = ascOver(c, b); if (ov > .02) drawOvergrowth(b, ov); } else { (DRAW[b.t] || DRAW.hut)(b, b.fo != null && civById(b.fo) || c); if (gk) drawGarden(b, gk); } }
+    drawQuarters(c, x0, x1);
     if (W.asc && ascOf(c) > 0) drawDatacentre(c);
     if (c._.train) { drawTrain(c._.train, c.era); const tn = c._.train; pk(Math.min(tn.x, tn.x - tn.dir * 52) - 8, gy(tn.x) - 13, Math.max(tn.x, tn.x - tn.dir * 52) + 8, gy(tn.x), 0, 'train', { name: c.era >= 10 ? 'High-speed train' : 'Steam train', c }); }
     for (const a of c._.agents) if (a.x > x0 - 20 && a.x < x1 + 20) drawAgent(a, c);
@@ -5747,6 +5932,7 @@ function drawWorld(o, x0, x1) {
     for (const p of c._.planes) if (p.x > x0 - 80 && p.x < x1 + 80) { drawPlane(p, c.era); pk(p.x - 11, p.y - 7, p.x + 11, p.y + 4, 0, 'plane', { name: c.era === 9 ? 'Biplane' : c.era >= 11 ? 'Skyliner' : 'Airliner', c }); }
     const r = c._.rocket; if (r && r.state === 'fly') { pk(r.x - 6, r.base - 3 - r.y - r.h, r.x + 6, r.base - r.y + 6, 0, 'rocket', { name: 'Rocket in flight', c }); rocketShape(r.x, r.base - 3 - r.y, r.h * .78, c.era >= 11); FL.push(r.x, r.base - r.y + 2, 4); }
   }
+  drawTravellers(x0, x1);
   for (const c of cs) {
     if (c.r < x0 || c.l > x1) continue;
     const a = SMOG[c.era] * clamp(W.pollution / 70, 0, 1) * (policyOf(c) === 'exploit' ? 1.25 : policyOf(c) === 'protect' ? .6 : 1);
@@ -6601,7 +6787,7 @@ function updateVisuals(vdt, rdt) {
   if (vdt > 0 && !V.b && V.showers.length < 2 && Math.random() < rdt / 18) V.showers.push({ x: wrapX(V.cam + V.vw * rand(.15, .85)), t0: V.t, dur: rand(8, 12), d: Math.random() < .5 ? -1 : 1 });
   V.showers = V.showers.filter(sh => { const done = V.t - sh.t0 >= sh.dur; if (done && V.L > .5 && Math.random() < .45) V.rainbows.push({ x: sh.x + sh.d * sh.dur * 5 + 60, t0: V.t, dur: 8 }); return !done; });
   V.rainbows = V.rainbows.filter(r => V.t - r.t0 < r.dur);
-  for (const c of alive()) updateAgents(c, vdt);
+  for (const c of alive()) updateAgents(c, vdt); trvAgents(vdt);
 }
 
 /* ---------- interface ---------- */
@@ -6664,6 +6850,10 @@ const ELINFO = {
   people: 'Founds a new people on open land, a couple of ages behind the leaders. A world holds up to eight.'
 };
 const EVINFO = {
+  fair: 'A people invites everyone it knows to trade and celebrate. Those who come grow friendlier, and both gain culture. Peoples on bad terms, and wary ones, may stay away.',
+  envoy: 'A people sends an envoy to the people it likes least, if they are not at war. It mends much, unless the envoy is turned away. Enemies, Warlike peoples and peoples who fear strangers refuse more often.',
+  borderinc: 'Blood is shed on the border between a people and its nearest neighbour. Relations fall, and the border tightens for a while. Mercantile peoples may take a payment and let it rest.',
+  suspicion: 'A people comes to fear strangers and tightens all its borders for a while. Curious peoples get over it soonest.',
   sabotage: 'Saboteurs set the Hevari colony nearest to where you click on fire (within 500 paces). It is knocked far back, stops growing while it burns, and may burn to the ground. The Hevari blame the people who live there and burn their villages; rebels everywhere take heart. Only while a Hevari colony stands.',
   drought: 'The rains fail and harvests wither. Worn-out soil makes droughts more likely.',
   flood: 'Rivers burst their banks; the silt enriches the soil afterwards. Cut forests and missing wetlands make it worse.',
@@ -6696,7 +6886,7 @@ const EVINFO = {
   revolution: 'The rulers fall and the government changes.',
   war: 'A people attacks the nearest neighbour it can reach.',
   peace: 'Ends every war.',
-  trade: 'Links every people at peace that can reach each other: food, friendship and shared knowledge.',
+  trade: 'For a while every border that is not closed carries far more travellers: more food, friendship and shared knowledge. Closed borders gain little.',
   migration: 'On empty land a new people arrives; inside a people’s lands, refugees.',
   alien: 'A signal from space. Each age reads it its own way.',
   climate: 'The world warms and pollution rises. Stay too hot for too long and the warming feeds itself: the seas rise and drown the coasts until the air is cleaned or the Sun is dimmed.',
@@ -6728,7 +6918,7 @@ function infoContent(key) {
     else h += row('Pressure', Math.round(clamp(F.p[id] || 0, 0, 1) * 100) + '% of the way to beginning');
     return [f.name, h];
   }
-  if (key === 'ctl:borders') return ['Borders', '<p>Each people decides how far to open its border to every people it has met, by its relations, its needs and its character. The stricter of the two wishes wins. You cannot set a border, but events change how peoples feel about each other.</p>' + row('Closed', 'nobody may pass') + row('Guarded', 'a few may pass') + row('Open', 'travellers come and go') + row('Allied', 'long friendship, everyone may pass') + row('Shut at once by', 'war and plague')];
+  if (key === 'ctl:borders') return ['Borders', '<p>Each people decides how far to open its border to every people it has met, by its relations, its needs and its character. The stricter of the two wishes wins. You cannot set a border, but events change how peoples feel about each other. Busy borders carry food, knowledge, culture and people, and sometimes trouble.</p>' + row('Closed', 'only refugees and smugglers slip through') + row('Guarded', 'merchants may pass') + row('Open', 'merchants, scholars, pilgrims and tourists come and go') + row('Allied', 'long friendship, whole families may move') + row('Shut at once by', 'war and plague')];
   if (key === 'ctl:random') return ['Random history', '<p>Lets history happen on its own: droughts, floods, plagues, inventors, prophets, migrations and eruptions arrive by chance. Turn it off to decide everything yourself.</p>'];
   if (key === 'tool:erase') return ['Remove', '<p>Click near an element to take it away, or click a crater to fill it in.</p>'];
   if (key === 'tool:inspect') return ['Look', '<p>Click a people to select it. Hover anything on the map for its name.</p>'];
@@ -6857,6 +7047,7 @@ function buildCivCards(force) {
     <label class="lu" for="lu-${c.id}">Land use <select id="lu-${c.id}" class="lusel">${Object.entries(POLICY).map(([k, v]) => `<option value="${k}"${k === c.policy ? ' selected' : ''}>${v.name}</option>`).join('')}</select><span data-f="lunote"></span></label>
     <div class="line" data-f="status"></div>
     <div class="line" data-f="borders"></div>
+    <div class="line" data-f="trade"></div>
     <div class="acts"><button class="btn" data-act="focus">Show on the map</button></div>
   </article>` : `<article class="civ fallen" style="--c:${c.color}"><header><span class="fallname">${esc(c.name)}</span></header><div class="line">${c.fellTo ? 'Absorbed by the ' + esc(c.fellTo) : 'Vanished'} in ${esc(fmtYear(c.fell))}</div></article>`).join('');
   updateColonyCards();
@@ -6910,6 +7101,7 @@ function updateCivCards() {
     if (c.stability < 15) st.push('<span class="chip war">Unrest</span>');
     const sh = st.join('') || '<span>At peace</span>';
     if (f('status').innerHTML !== sh) f('status').innerHTML = sh;
+    { const th = trvLine(c); if (c._.th !== th || (th && !f('trade').firstChild)) { c._.th = th; f('trade').innerHTML = th; } }
     { const bh = brdChips(c); if (c._.bh !== bh || (bh && !f('borders').firstChild)) { c._.bh = bh; f('borders').innerHTML = bh; } }
     card.classList.toggle('sel', UI.sel === c.id);
   }
@@ -7185,7 +7377,7 @@ function sanitizeWorld(d) {
   const ids = new Set(w.civs.map(c => c.id));
   w.wars = (Array.isArray(d.wars) ? d.wars : []).filter(x => x && ids.has(x.a) && ids.has(x.b)).map(x => ({ a: x.a, b: x.b, t: n(x.t, 0, 1e9), adv: n(x.adv, -20, 20) }));
   w.rel = {}; for (const [k, v] of Object.entries(d.rel || {})) if (/^\d+-\d+$/.test(k)) w.rel[k] = n(v, -100, 100);
-  w.brd = sanBrd(d.brd, ids);
+  w.brd = sanBrd(d.brd, ids); w.trv = sanTrv(d.trv, ids);
   const arr = a => Array.isArray(a) && a.length === NCELL && a.every(v => Number.isFinite(+v)) ? a.map(v => clamp(+v, 0, 1)) : null;
   if (d.nat && arr(d.nat.f) && arr(d.nat.w) && arr(d.nat.s) && arr(d.nat.fish)) w.nat = { f: arr(d.nat.f), w: arr(d.nat.w), s: arr(d.nat.s), fish: arr(d.nat.fish) };
   w.extinct = {}; for (const k of ['mammoth', 'aurochs', 'pigeon', 'whales']) if (d.extinct && d.extinct[k]) w.extinct[k] = 1;
@@ -7388,6 +7580,7 @@ function tipBody(t) {
     else if (q.kind === 'birds') h = row('Wild animals on Earth', Math.round((V.planet ? V.planet.wild : 0) * 100) + '%');
     else if (q.kind === 'crater') h = row('Width', Math.round(d.r * 2) + ' paces') + row('Left by', 'a blast from the sky');
     else if (q.kind === 'ruin') h = row('Left by', 'the ' + (d.r.by || 'old world') + ', ' + ERAS[d.r.era].name) + row('Overgrown', Math.round(ruinOv(d.r) * 100) + '%') + row('Scavenged by', (civAt(d.r.x) && civAt(d.r.x).era < d.r.era - 1) ? 'the ' + civAt(d.r.x).name + ', who learn faster from it' : 'no one yet');
+    else if (q.kind === 'trav') h = row('From', 'the ' + c.name) + row(d.t.back ? 'Turned back, going home from' : 'Bound for', 'the ' + d.to.name) + row('Carries', TRV_KIND[d.t.kind][1]) + row('Border', (BRD[brdOf(c, d.to)] || ['not met'])[0]);
     else if (q.kind === 'flag') h = row('Marks the edge of', 'the lands of the ' + c.name);
     else if (q.kind === 'datacentre') h = `<span>Racks of thinking machines where the uploaded minds of the ${esc(c.name)} now live.</span>` + row('Minds inside', fmtPop(ascMinds(c))) + row('Uploaded', Math.round(ascOf(c) * 100) + '% of the people') + row('Still in their bodies', fmtPop(c.pop)) + (W.asc && W.asc.hold ? Object.entries(W.asc.hold).filter(([k, H]) => { const h = civById(+k); return h && h.alive && (H.from === c.id || H.foe === c.id); }).map(([k]) => row('Holdouts', 'the ' + civById(+k).name + ' — ' + ascHoldText(civById(+k)))).join('') : '');
     else if (q.kind === 'undercity') h = `<span>Sealed caverns where the ${esc(c.name)} live through the voyage: homes, schools and lamp-lit farms, deep under the frozen surface.</span>` + row('People', fmtPop(c.pop)) + row('On the surface', Math.round(temp()) + ' °C');
@@ -7419,7 +7612,7 @@ function tipBody(t) {
     return [esc(d.name), h];
   }
   const c = t.civ, n = c._.nat, own = `<span style="color:${c.color}">${esc(c.name)}</span>`;
-  if (t.b) return [`${esc(BNAME[t.b.t] || 'Building')} · ${own}`, row('Built by', 'the ' + c.name) + row('Kind', BKIND_TXT[bkindOf(t.b.t)]) + row('Age', ERAS[c.era].name) + row('Population', fmtPop(c.pop)) + (W.asc && ascDark(c, t.b) ? row('Empty', 'its people uploaded') + row('Overgrown', Math.round(ascOver(c, t.b) * 100) + '%') : '')];
+  if (t.b) return [`${esc(BNAME[t.b.t] || 'Building')} · ${own}`, (t.b.fo != null && civById(t.b.fo) ? row('Foreign quarter', `home to people from the ${civById(t.b.fo).name}${t.b.was ? ', built in their style' : ''}`) : '') + row('Built by', 'the ' + c.name) + row('Kind', BKIND_TXT[bkindOf(t.b.t)]) + row('Age', ERAS[c.era].name) + row('Population', fmtPop(c.pop)) + (W.asc && ascDark(c, t.b) ? row('Empty', 'its people uploaded') + row('Overgrown', Math.round(ascOver(c, t.b) * 100) + '%') : '')];
   if (t.a) return [`${esc(AGENT_NAME(t.a, c))} · ${own}`, row('One of', 'the ' + c.name) + row('Age', ERAS[c.era].name) + row('Mood', c.stability > 65 ? 'content' : c.stability > 35 ? 'uneasy' : 'angry') + row('Food', c.food > 60 ? 'plenty' : c.food > 35 ? 'enough' : 'hungry') + (warsOf(c).length ? row('At war', 'yes') : '')];
   let h = row('Age', ERAS[c.era].name) + row('Energy level', fmtK(energyOf(c)) + (c.era >= 12 ? '' : ' (Type I is all of a planet’s energy)')) + row('Rule', GOVT[c.era][c.govt]) + row('Character', `${c.trait}, ${TRAITS[c.trait].note.toLowerCase()}`) + (speOf(c) ? row('Branch', `${SPE[speOf(c)].name}: ${SPE[speOf(c)].note}${W.spe.from[c.id] != null && civById(W.spe.from[c.id]) ? ', once part of the ' + civById(W.spe.from[c.id]).name : ''}`) + (() => { const need = SPE_NEED[speOf(c)], N = speNd(c), s = N && N.s != null ? civById(N.s) : null; return row('Needs', `${need}${speSupply(c, need) >= 2 ? ', and has its own' : s ? ' · buying from the ' + s.name : N && N.sh > .05 ? ' · short of it (' + Math.round(N.sh * 100) + '%)' : ''}`); })() : '') + row('Population', fmtPop(c.pop)) + row('Progress to the next age', c.era >= MAXERA ? 'complete' : c.tech.toFixed(0) + '%') + row('Land use', POLICY[policyOf(c)].name);
   { const sw = W.dyson && W.dyson.by[c.id], cy = (W.megas || []).filter(m => m.civ === c.id).length; if (sw || cy) h += row('Megastructures', [sw ? `${Math.round(sw / SWARM_FULL * 100)}% of the Sun's swarm` : '', cy ? `${cy} space cylinder${cy > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')); }
@@ -7729,7 +7922,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { brdOf, brdGet, brdTick, brdWish, brdLevel, brdAim, brdIll, sanBrd, relGet, relSet, relationsTick, contact, BRDC: { BRD, BRD_AT, BRD_EASE, BRD_WAIT, BRD_ALLY, BRD_ILL }, gdnAllK, ngtDue, FND8: { GDN_ALL_WAR, NGT_DENY, NGT_DUE, GEO_PRESS, PLANET_DOT }, fateHalt, immYouthTick, immRevolt, immVerdict, immClose, immCount, immRv, immSlow, immStill, immRefP, IMM2: { IMM_SLOW, IMM_STILL, IMM_STAG, IMM_REV_T, IMM_REF_K, IMM_YOUNG, IMM_REF_TRAIT }, immTick, immOf, immOnF, immCan, immGap, immStab, immBirth, immDeath, immK, immShare, sanImm, IMM: { IMM_ERA, IMM_TIME, IMM_FADE, IMM_DEATH, IMM_BIRTH, IMM_K, IMM_GAP, IMM_CALM, IMM_PEAK, IMM_RIOT, IMM_TRAIT, IMM_REFUSE }, fcProbation, fcProTick, fcGiftTo, fcQuar, FC2: { FC_GIFT, FC_TURN, FC_GIFT_TECH, FC_GIFTS, FC_HOLD }, fcHold, fcCan, fcWhy, fcPeace, fcTop, fcBegin, fcPick, fcAnswer, fcVotes, fcShare, fcTick, fcEndText, fcLeft, drawEnvoy, sanFc, FC: { FC_PEACE, FC_TYPE, FC_YES, FC_WAIT, FC_NAMES, FC_RESP }, geoSnowTick, geoSnow, geoSnowCool, GEO2: { GEO_TIP, GEO_SNOW_T, GEO_SNOW_RATE, GEO_MELT, GEO_SNOW_COOL, GEO_THAW_AT, GEO_THAW, GEO_HOLD, GEO_QUIT }, geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, skyNow, skyX, refrac, DAY_SEC, horVec, eclToEq, SKYC: { SKY_LAT, SKY_OBL, SKY_YEAR, MOON_INC, MOON_NODE }, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { trvTick, trvF, trvFor, trvShock, trvSus, trvTop, trvMove, trvRefugees, trvPeople, trvIncRun, trvAgents, trvSpawn, trvKind, trvMode, trvFlee, trvQ, trvLine, sanTrv, freshTrv, TRVC: { TRV_F, TRV_LEARN, TRV_MAX, TRV_KIND }, brdOf, brdGet, brdTick, brdWish, brdLevel, brdAim, brdIll, sanBrd, relGet, relSet, relationsTick, contact, BRDC: { BRD, BRD_AT, BRD_EASE, BRD_WAIT, BRD_ALLY, BRD_ILL }, gdnAllK, ngtDue, FND8: { GDN_ALL_WAR, NGT_DENY, NGT_DUE, GEO_PRESS, PLANET_DOT }, fateHalt, immYouthTick, immRevolt, immVerdict, immClose, immCount, immRv, immSlow, immStill, immRefP, IMM2: { IMM_SLOW, IMM_STILL, IMM_STAG, IMM_REV_T, IMM_REF_K, IMM_YOUNG, IMM_REF_TRAIT }, immTick, immOf, immOnF, immCan, immGap, immStab, immBirth, immDeath, immK, immShare, sanImm, IMM: { IMM_ERA, IMM_TIME, IMM_FADE, IMM_DEATH, IMM_BIRTH, IMM_K, IMM_GAP, IMM_CALM, IMM_PEAK, IMM_RIOT, IMM_TRAIT, IMM_REFUSE }, fcProbation, fcProTick, fcGiftTo, fcQuar, FC2: { FC_GIFT, FC_TURN, FC_GIFT_TECH, FC_GIFTS, FC_HOLD }, fcHold, fcCan, fcWhy, fcPeace, fcTop, fcBegin, fcPick, fcAnswer, fcVotes, fcShare, fcTick, fcEndText, fcLeft, drawEnvoy, sanFc, FC: { FC_PEACE, FC_TYPE, FC_YES, FC_WAIT, FC_NAMES, FC_RESP }, geoSnowTick, geoSnow, geoSnowCool, GEO2: { GEO_TIP, GEO_SNOW_T, GEO_SNOW_RATE, GEO_MELT, GEO_SNOW_COOL, GEO_THAW_AT, GEO_THAW, GEO_HOLD, GEO_QUIT }, geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, skyNow, skyX, refrac, DAY_SEC, horVec, eclToEq, SKYC: { SKY_LAT, SKY_OBL, SKY_YEAR, MOON_INC, MOON_NODE }, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>
