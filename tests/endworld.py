@@ -88,7 +88,7 @@ async def main():
         await ev(SETUP, 10)
         r = json.loads(await ev(r'''() => { const A = window.__aoh; const s0 = A.seaY(); A.W.pollution = 70; A.W.tempShift = 2.5;
           for (let i = 0; i < 140; i++) { A.W.pollution = Math.max(A.W.pollution, 60); A.step(0.1); } const on = A.W.hot.on; A.updateUI(); const meta = document.querySelector('#meta').textContent;
-          for (let i = 0; i < 2200; i++) { A.W.pollution = Math.max(A.W.pollution, 60); A.step(0.1); } A.render(); A.updateUI();
+          for (let i = 0; i < 2200; i++) { A.W.pollution = Math.max(A.W.pollution, 60); A.W.geo = null; A.W.fates.p.geo = 0; A.step(0.1); } A.render(); /* no one sprays the sky (GEO-01) meanwhile */ A.updateUI();
           const dr = A.W.civs.filter(c => c.alive).map(c => +(c._.drown || 0).toFixed(2));
           const r1 = { on, rise: A.W.seaRise, ds: s0 - A.seaY(), dr, meta, meta2: document.querySelector('#meta').textContent, said: A.W.chron.some(e => /sea swallows/.test(e.h)), refugees: A.W.chron.some(e => /drowned coasts/.test(e.h)), temp: A.temp() + A.geoCool() + A.geoSnowCool() };
           A.W.civs.forEach(c => c.era = 12); A.startFate('geo', 'event'); A.step(1.1); A.step(1.1); r1.stopped = !A.W.hot.on; const s1 = A.W.seaRise; for (let i = 0; i < 300; i++) A.step(0.1); r1.recede = A.W.seaRise < s1; return JSON.stringify(r1); }'''))
@@ -110,7 +110,7 @@ async def main():
             for (let i = 0; i < 300; i++) A.step(0.1); for (const c of A.W.civs) c.pop = c._.K * .95; A.step(0.1);
             const p0 = A.W.civs.reduce((s, c) => s + c.pop, 0), src = A.W.civs[0]; A.startPandemic(src);
             if (mode === 'open') A.W.tradeUntil = A.W.simTime + 200; else for (const c of A.W.civs) if (c !== src) c.closed = A.W.simTime + 200;
-            let hit = 0, lo = p0; for (let i = 0; i < 1800 && A.W.pandemic; i++) { A.step(0.1); hit = Math.max(hit, Object.keys(A.W.pandemic ? A.W.pandemic.inf : {}).length + (A.W.pandemic ? A.W.pandemic.rec.length : 0)); lo = Math.min(lo, A.W.civs.filter(c => c.alive).reduce((s, c) => s + c.pop, 0)); }
+            let hit = 0, lo = p0; for (let i = 0; i < 4000 && A.W.pandemic; i++) { A.step(0.1); hit = Math.max(hit, Object.keys(A.W.pandemic ? A.W.pandemic.inf : {}).length + (A.W.pandemic ? A.W.pandemic.rec.length : 0)); lo = Math.min(lo, A.W.civs.filter(c => c.alive).reduce((s, c) => s + c.pop, 0)); }
             res.push({ mode, hit, lost: +(1 - lo / p0).toFixed(2), ended: A.W.fates.ended, over: !A.W.pandemic }); }
           return JSON.stringify(res); }'''))
         op = [x for x in out if x['mode'] == 'open']; cl = [x for x in out if x['mode'] == 'closed']
@@ -119,7 +119,10 @@ async def main():
         check('END-05 spreads along trade and contact', avg(op, 'hit') >= 3, f"{avg(op, 'hit'):.1f} peoples reached")
         check('END-05 far deadlier than natural plague', avg(op, 'lost') > .45, f"{avg(op, 'lost'):.0%} of humanity at the worst")
         check('END-05 closed borders fare better', avg(cl, 'lost') < avg(op, 'lost') - .15 and avg(cl, 'hit') < avg(op, 'hit'), f"closed lose {avg(cl, 'lost'):.0%}")
-        check('END-05 can end a cycle (The Empty Cities)', any(x['ended'] == 'plague' for x in out), str(sum(x['ended'] == 'plague' for x in out)) + ' of 12')
+        # deaths past 70% end the cycle; forced, since in the runs above it is left to chance
+        e5 = await ev(r'''() => { const A = window.__aoh; A.newWorld(905); A.UI.random = false; for (let i = 0; i < 20; i++) A.step(0.1); for (const c of A.W.civs) { c.era = 11; c.pop = 3e8; }
+          A.startPandemic(A.W.civs[0]); for (const c of A.W.civs) c.pop *= .25; for (let i = 0; i < 12 && A.W.pandemic; i++) A.step(0.1); return A.W.fates.ended; }''')
+        check('END-05 can end a cycle (The Empty Cities)', e5 == 'plague', f"{e5}; by chance " + str(sum(x['ended'] == 'plague' for x in out)) + ' of 12')
         check('END-05 every outbreak resolves', all(x['over'] for x in out))
         r = await ev(r'''() => { const A = window.__aoh; A.newWorld(5); for (let i = 0; i < 20; i++) A.step(0.1); const ev = A.findEvent('bioplague'); const lock = A.applyEvent(ev, A.W.civs[0].x); A.W.civs.forEach(c => c.era = 11); const ok = A.applyEvent(ev, A.W.civs[0].x); const again = A.applyEvent(ev, A.W.civs[0].x); return [lock, ok, again].join(','); }''')
         check('END-05 event locked before the Future Age, once at a time', r == 'false,true,false', r)

@@ -194,7 +194,7 @@ Each pair of peoples that have met has a border: Closed, Guarded, Open or Allied
 
 ## Travel and exchange (TRV-02 to TRV-05)
 
-Traffic between two peoples grows with their border, age, nearness and size. A handful of travellers are drawn (at most 16): merchants on guarded borders; scholars, pilgrims and tourists on open ones; families between allies; only refugees and smugglers over closed ones. They go on foot, by cart, ship, train, car, plane or shuttle by age; right-click one to see who it is.
+Traffic between two peoples grows with their border, age, nearness and size. A handful of travellers are drawn (at most 16): merchants on guarded borders; scholars, pilgrims and tourists on open ones; families between allies; only refugees and smugglers over closed ones. They go on foot, by cart, ship, train, car, plane or shuttle by age; right-click one to see who it is. They end at a house of the capital; refugees go to a people that will take them in (not at war with them, not hungry) and the right click says what they flee: war, hunger or sickness.
 
 - **Trade and science:** food flows from well fed to hungry, trade adds up to 6% progress, and the less advanced learn up to 32% faster, never past their teacher. A war on a busy route hurts both sides. Isolated peoples get no catch-up.
 - **Culture and migration:** newcomers (at most 40% of a people) enrich culture and make foreign quarters, at 7% in borrowed building style. Too many too fast is a shock: unrest and tighter borders, worst for the Devout. Workers move to richer lands, refugees flee war, hunger and plague; people moved are never made or lost.

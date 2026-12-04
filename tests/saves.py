@@ -42,6 +42,7 @@ async def main():
         ok('bad fate data is cleaned', gj['p'] == {'agi': 5} and gj['bias'] == 0.3 and [a['id'] for a in gj['active']] == ['agi'] and gj['done'] == ['garden'] and gj['ended'] is None and gj['cycle'] == 1 and gj['wc'] == 0 and gj['acts'] == 0 and gj['hist'][0]['era'] == 14, g)
         # 5. an ended world and a second cycle survive saving
         await pg.evaluate("() => { const A = window.__aoh; A.newWorld(77); for (let i = 0; i < 9000 && A.W.fates.edgeT == null; i++) A.step(0.1); A.startFate('collapse', 'event'); A.endFate('collapse', 'ending'); }")
+        c0 = await pg.evaluate('window.__aoh.W.fates.cycle')  # now and then the world has already fallen and risen once on its own
         await pg.wait_for_timeout(2600)
         ok('ending opens the epilogue', await pg.evaluate("document.querySelector('#modal').classList.contains('open') && /The Fall/.test(document.querySelector('#dialog').innerText)"))
         s1 = await pg.evaluate("() => { const A = window.__aoh; A.loadWorld(A.serialize()); return A.W.fates.ended; }")
@@ -49,7 +50,7 @@ async def main():
         ok('ended state saved; map keeps its final scene', s1 == 'collapse' and 'grayscale' in await pg.evaluate("document.querySelector('#world').style.filter"))
         await pg.click('#epiRise'); await pg.wait_for_timeout(300)
         s2 = await pg.evaluate("() => { const A = window.__aoh; A.loadWorld(A.serialize()); return JSON.stringify([A.W.fates.cycle, A.W.fates.ended, A.W.fates.hist.length, A.W.civs.filter(c => c.alive).map(c => c.era)]); }")
-        ok('second cycle saved', json.loads(s2)[0] == 2 and json.loads(s2)[1] is None and json.loads(s2)[2] >= 1, s2)
+        ok('second cycle saved', json.loads(s2)[0] == c0 + 1 and json.loads(s2)[1] is None and json.loads(s2)[2] >= 1, s2)
         # 6. hot snapshot path (page reload restores autosave)
         await pg.evaluate("() => { const A = window.__aoh; A.startFate('agi','event'); }"); await pg.wait_for_timeout(200)
         await pg.evaluate("() => { localStorage.setItem('aoh.world.v2', JSON.stringify(window.__aoh.serialize())); }")

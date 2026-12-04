@@ -24,6 +24,7 @@ Every script finds the game as `../index.html` and blocks network requests (font
 | `futev.py`, `futpanel.py`, `fates.py` | Futures events, the Futures panel (countdowns, info, fold, full screen), which futures different worlds reach. |
 | `trv01.py`, `trvnat.py` | Border states (TRV-01): focused checks; natural worlds (time in each state, wishes by character, quick flips, wars). |
 | `trv02.py`, `trvnat2.py` | Travel and exchange (TRV-02…05): focused checks; natural worlds, also on an older build with `GAME=path`. |
+| `trv03.py` | Travellers: havens, roads that end at houses, why refugees flee; natural worlds (`N`, default 8) |
 | `epi.py` | A doom ending, the epilogue, "Begin again from the ruins", the galactic ending. |
 | `ages.py` | Worlds run through the Planetary, Stellar and Galactic ages; old saves move past the old edge. |
 | `orbit.py`, `system.py` | Orbit layer and debris cascade; zooming out to the solar system. |
