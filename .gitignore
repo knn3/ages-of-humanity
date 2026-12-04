@@ -2,3 +2,6 @@ tests/out/
 __pycache__/
 *.png
 .DS_Store
+narrator/node_modules/
+narrator/.wrangler/
+narrator/.dev.vars

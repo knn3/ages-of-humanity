@@ -1,0 +1,21 @@
+// Ages of Humanity chronicle narrator (NAR-01). Deploy: see README.md.
+// Keep the Cloudflare account on the Workers FREE plan: there, Workers AI stops at the daily allowance
+// (10,000 Neurons, back at 00:00 UTC) instead of billing. On the Paid plan the same use would be billed.
+{
+  "name": "aoh-narrator",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  // Workers AI, Cloudflare's own models: no API key, nothing to keep secret
+  "ai": { "binding": "AI" },
+  "vars": {
+    // where the game is served from; "null" is a page opened from disk (double-click), :* any port
+    "ALLOWED_ORIGINS": "https://knn3.github.io,null,http://localhost:*,http://127.0.0.1:*",
+    "NARR_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "NARR_MAX_TOKENS": "700",
+    "NARR_PER_MINUTE": "6"
+  },
+  // per-visitor limit (by IP): 6 stories a minute, so one page cannot spend the day's allowance
+  "ratelimits": [
+    { "name": "NARR_RL", "namespace_id": "4701", "simple": { "limit": 6, "period": 60 } }
+  ]
+}

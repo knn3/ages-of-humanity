@@ -25,6 +25,9 @@ Every script finds the game as `../index.html` and blocks network requests (font
 | `trv01.py`, `trvnat.py` | Border states (TRV-01): focused checks; natural worlds (time in each state, wishes by character, quick flips, wars). |
 | `trv02.py`, `trvnat2.py` | Travel and exchange (TRV-02…05): focused checks; natural worlds, also on an older build with `GAME=path`. |
 | `trv03.py` | Travellers: havens, roads that end at houses, why refugees flee; natural worlds (`N`, default 8) |
+| `nar01.py` | The narrator (NAR-01), 49 checks through the real proxy code and a fake Workers AI binding (no Cloudflare account): off by default and silent, turning on, every finished age told, the model and token cap asked for, stories checked in Python against `W.hist`, the Story view, saves, old saves, garbage, the proxy down / refusing / every bad answer, the day's free allowance used up (waits for 00:00 UTC without spending the age's tries, then tells it), a model that thinks out loud, a new world mid-story, telling on demand, turning off. Needs `node` (the proxy has no dependencies). |
+| `narnat.py` | The narrator on natural worlds: each story checked against its age's lines while they are still in `W.hist`, ages against those an old save finds, save round trip. `NAT_N` (8), `NAT_T` (3,200 s), `NAT_CHAOS` (worlds whose fake model misbehaves at random, 3). |
+| `narr_common.py`, `narr_stack.mjs` | Shared by both: the local stack (proxy on 8787, the fake Workers AI's control port on 8788; `NARR_PORT` moves it) and the independent grounding check. `cd narrator && npm test` tests the proxy alone. |
 | `epi.py` | A doom ending, the epilogue, "Begin again from the ruins", the galactic ending. |
 | `ages.py` | Worlds run through the Planetary, Stellar and Galactic ages; old saves move past the old edge. |
 | `orbit.py`, `system.py` | Orbit layer and debris cascade; zooming out to the solar system. |

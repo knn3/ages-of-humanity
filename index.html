@@ -238,6 +238,17 @@ h1,h2,h3{text-wrap:balance}
 .hist .log li.miss{display:none}
 .hist .hnote{font-size:12.5px;color:var(--dim);margin:0 0 8px}
 .hist .none{padding:14px 8px;color:var(--dim);font-size:13.5px}
+/* NAR-01 the narrator: the Story view of the whole chronicle */
+.hist .story{flex:1 1 auto;min-height:120px;overflow-y:auto;border-top:1px solid #1f232a;padding:8px 2px 0}
+.narrst{font-size:12.5px;color:var(--dim);margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.narrst .btn{font-size:12px;padding:2px 8px}
+.tale{padding:12px 6px 14px;border-bottom:1px solid #1f232a}
+.tale h4{margin:0 0 8px;font:400 18px/1.25 var(--display);color:var(--bronze);display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.tale h4 span{font:400 11px/1.4 var(--mono);color:var(--dim)}
+.tale .tt p{margin:0 0 9px;max-width:68ch;font-size:15px;line-height:1.6;color:#e9e2d2}
+.tale .by{margin:0 0 6px;font-size:12.5px;color:var(--dim)}
+.tale .log{max-height:none;margin:2px 0 6px;border-top:1px solid #1f232a}
+.tale .acts .btn[disabled]{opacity:.45;cursor:default}
+.chron .hdb{display:flex;gap:6px}
 .log[data-filter="fate"] li:not(.k-fate){display:none}
 .log[data-filter="nature"] li:not(.k-nature){display:none}
 .planet{margin:0 0 14px;padding:10px 12px;background:var(--slab);border:1px solid var(--stone);border-left:4px solid #6fb36a;border-radius:3px}
@@ -306,6 +317,7 @@ h1,h2,h3{text-wrap:balance}
     <button class="btn js-fs" title="Full screen (F)">Full screen</button>
     <button class="btn" id="dayBtn" aria-pressed="true">Day and night</button>
     <button class="btn" id="randBtn" aria-pressed="true">Random history</button><button class="ibtn" type="button" data-info="ctl:random" aria-label="About Random history" aria-expanded="false">i</button>
+    <button class="btn" id="narrBtn" aria-pressed="false">Narrator</button><button class="ibtn" type="button" data-info="ctl:narr" aria-label="About the Narrator" aria-expanded="false">i</button>
     <div class="seg" role="group" aria-label="World">
       <button class="btn" id="saveBtn">Save</button>
       <button class="btn" id="loadBtn">Load</button>
@@ -337,7 +349,7 @@ h1,h2,h3{text-wrap:balance}
     <button class="btn" id="fsTools" aria-pressed="false" title="Tools (T)">Tools</button>
     <button class="btn js-fs" title="Exit full screen (Esc)">Exit full screen</button>
   </div>
-  <div class="fschron" id="fschron"><div class="fshrow"><button class="fsh" type="button" id="fslogToggle" aria-expanded="true" aria-controls="fslog"><span class="chev" aria-hidden="true">▾</span>Chronicle<span class="ct" id="fslogNew"></span></button><button class="fsall" type="button" id="fsAll" title="Everything that has happened in this world">See all</button></div><ul class="fslog" id="fslog" aria-live="polite"></ul></div>
+  <div class="fschron" id="fschron"><div class="fshrow"><button class="fsh" type="button" id="fslogToggle" aria-expanded="true" aria-controls="fslog"><span class="chev" aria-hidden="true">▾</span>Chronicle<span class="ct" id="fslogNew"></span></button><button class="fsall" type="button" id="fsStory" title="Each age retold as a story" hidden>Story</button><button class="fsall" type="button" id="fsAll" title="Everything that has happened in this world">See all</button></div><ul class="fslog" id="fslog" aria-live="polite"></ul></div>
 </section>
 
 <ol class="ages" id="ages" aria-label="The ages of humanity"></ol>
@@ -363,7 +375,7 @@ h1,h2,h3{text-wrap:balance}
     <div id="civs"></div>
   </section>
   <section class="panel chron" aria-labelledby="h-chron">
-    <div class="hd"><h2 id="h-chron">Chronicle</h2><button class="btn seeall" type="button" id="seeAll" title="Everything that has happened in this world">See all</button></div>
+    <div class="hd"><h2 id="h-chron">Chronicle</h2><span class="hdb"><button class="btn seeall" type="button" id="storyBtn" title="Each age retold as a story" hidden>Story</button><button class="btn seeall" type="button" id="seeAll" title="Everything that has happened in this world">See all</button></span></div>
     <div class="filters" id="filters" role="group" aria-label="Show in the chronicle">
       <button class="btn" data-filter="all" aria-pressed="true">All</button>
       <button class="btn" data-filter="era" aria-pressed="false">Ages</button>
@@ -1197,10 +1209,10 @@ function freshWorld(seed) {
   return { v: 2, seed, simTime: 0, year: ERAS[0].start, elements: [], craters: [], civs: [], wars: [], rel: {}, brd: { p: {}, ill: {} }, trv: freshTrv(), chron: [], hist: [], histLost: 0, reactQ: [], tempShift: 0, pollution: 0,
     wwCount: 0, nextId: 1, tradeUntil: 0, nat: null, extinct: {}, nextRandom: rand(22, 32), ruleState: {}, topEra: 0, thresholdNoted: false,
     acts: 0, lastWarT: 0, sig: null, nukeT: null, fates: freshFates(), bases: [], spaceRes: defaultSpaceRes(), colonies: [], ships: [], stars: [],
-    ruins: [], winter: null, hot: { on: false, acc: 0, t0: 0, nextMig: 0 }, seaRise: 0, pandemic: null, plagueCycle: 0, rock: null, rockCycle: 0, svCycle: 0, care: null, mw: null, grey: null, greyCycle: 0 };
+    ruins: [], winter: null, hot: { on: false, acc: 0, t0: 0, nextMig: 0 }, seaRise: 0, pandemic: null, plagueCycle: 0, rock: null, rockCycle: 0, svCycle: 0, care: null, mw: null, grey: null, greyCycle: 0, ages: [] };
 }
 function newWorld(seed) {
-  W = freshWorld(seed);
+  W = freshWorld(seed); ageBegin(0, null, 0);
   genBase(seed); recomputeTerrain();
   const addEl = (type, x) => { const L = landOf(x); x = clamp(Math.round(x), L.l + 50, L.r - 50); W.elements.push({ id: W.nextId++, type, x }); };
   const side = () => Math.random() < .5 ? -1 : 1;
@@ -1272,6 +1284,7 @@ function addTech(c, v) {
 }
 function eraUp(c) {
   c.era++;
+  { const o = ageOpen(); if (!o || c.era > o.e) ageBegin(c.era, c, null, null, c); }   // NAR-01 the world enters a new age
   const first = c.era > (W.topEra || 0), again = c.reached[c.era] != null;
   if (!again) c.reached[c.era] = Math.round(W.year);
   const E = ERAS[c.era], diff = E.start - W.year, span = E.end - E.start;
@@ -3082,17 +3095,20 @@ function riseAgain() {
   fateHalt(); const F = W.fates, cyc = F.cycle + 1, hist = F.hist;
   for (const c of alive()) if (c.machine) { c.alive = false; c.fell = Math.round(W.year); log(fillT('Without their makers’ power grids, the machines of {civ} rust where they stand.', names(c)), 'world'); }
   let nr = F.ruined || 0; if (!nr) for (const c of alive()) nr += leaveRuins(c, 5);
-  for (const c of alive()) if (c.merged) { c.merged = false; c.trait = BASE_TRAITS.includes(c.oldTrait) ? c.oldTrait : 'Curious'; c.oldTrait = null; log(fillT('With the machines gone, the {civ} wake up alone in their own heads, and remember what it was to be one mind.', names(c)), 'world'); }
-  const dark = F.ended === 'longnight' && W.ngt && W.ngt.dark;
+  for (const c of alive()) if (c.merged) { c.merged = false; c.trait = BASE_TRAITS.includes(c.oldTrait) ? c.oldTrait : 'Curious'; c.oldTrait = null; log(fillT('With the machines gone, {civ} wake up alone in their own heads, and remember what it was to be one mind.', names(c)), 'world'); }
+  const dark = F.ended === 'longnight' && W.ngt && W.ngt.dark, lead0 = leader();
   for (const c of alive()) { const k = keepStart(c), ne = ngtStartEra(c); if (ne != null && ne > k.era) { k.era = ne; k.tech = Math.max(k.tech, 30); log(fillT(`From the archive in their land, {civ} relearn what the world forgot, and begin again in the ${ERAS[ne].name}.`, names(c)), 'world'); } c.era = k.era; c.tech = k.tech; c.pop = rand(1500, 4000) * k.popK; c.food = k.food; c.fallEra = null; c.stability = 50; c.military = 10; c.culture = 25; c.reached = { [c.era]: Math.round(W.year) }; c.threshold = false; c.nuclear = false; c.bunker = 0; c.closed = 0; c.mods = []; c.ruin = 0; c.mach = 0; c.machSaid = 0; c.aiBan = 0; c.aiNext = null; }
   if (W.grey) { W.grey.live = false; if (!W.grey.done) W.grey.done = 'fell'; }
   W.wars = []; W.brd = { p: {}, ill: {} }; W.trv = freshTrv(); W.mw = null; W.topEra = 0; W.thresholdNoted = false; W.pollution = 0; W.tempShift *= .3; W.sig = null; W.nukeT = null; W.acts = 0; W.lastWarT = W.simTime;
   W.winter = null; W.pandemic = null; W.hot = { on: false, acc: 0, t0: 0, nextMig: 0 }; W.seaRise = W.seaRise || 0; W.eng = null; W.voy = null; W.asc = null; W.gdn = null; W.sil = null; W.sim = null; W.ngt = null; W.geo = null; W.fc = null; W.imm = null; W.occ = null; W.tb = null;
   W.fates = freshFates(); W.fates.cycle = cyc; W.fates.hist = hist;
+  // NAR-01 the old world's last age ends with its last line; the new rise's first age opens here (with the dark years, if any)
+  const nRise = histN(), yFall = W.hist.length ? W.hist[W.hist.length - 1].y : Math.round(W.year);
   if (dark) { W.yOff = (W.yOff || 0) + dark.L; W.year = clockYear(W.simTime) + W.yOff; log(`${fmtSpan(dark.L)} pass in darkness. ${dark.s ? 'Here and there the archives are found again, and their glass pages read.' : 'When the night lifts, no one remembers there was ever a day.'}`, 'world'); }
   const nm = (ORD[Math.min(7, cyc)] || 'next').toLowerCase();
   log(`The ${nm} rise of humanity begins among the ruins of the old world.${nr ? ' Their old cities stand empty around them, slowly sinking under the green.' : ''}`, 'world');
   banner(`The ${ORD[Math.min(7, cyc)] || 'Next'} Rise`, 'Humanity begins again', '#c9a27c');
+  ageBegin(Math.max(0, ...alive().map(c => c.era)), null, nRise, yFall, lead0);   // NAR-01 the old world's last age ends, the new rise's first begins
 }
 // what feeds each future, and how its countdown reads in the panel
 const FATE_UI = {
@@ -4582,7 +4598,7 @@ function endTick(dt) {
 // AGI-01 machine autonomy: how much each people has handed over to thinking machines (0-100).
 // It rises with Information and Future Age progress, faster for Curious peoples, slower for Devout ones, and jumps with each AI Awakening.
 const MACH_TRAIT = { Curious: 1.7, Mercantile: 1.15, Warlike: 1, Devout: .35 }, MACH_CAP = { Curious: 100, Mercantile: 88, Warlike: 78, Devout: 45 };
-const MACH_SAY = [[30, '{Civ} hand their power grids, markets and traffic to thinking machines.'], [60, 'The machines of the {civ} now write most of their laws. Few people still understand them.'], [90, 'Among the {civ}, the machines decide almost everything now. The humans mostly agree.']];
+const MACH_SAY = [[30, '{Civ} hand their power grids, markets and traffic to thinking machines.'], [60, 'The machines of {civ} now write most of their laws. Few people still understand them.'], [90, 'Among {civ}, the machines decide almost everything now. The humans mostly agree.']];
 function machRate(c) {
   if (c.era < 10) return 0;
   const base = c.era === 10 ? .03 + .09 * c.tech / 100 : c.era === 11 ? .12 + .08 * c.tech / 100 : .14;
@@ -5110,6 +5126,299 @@ function drawRuins(x0, x1, sea) {
     if (ov > .05) { const gw = r.k === 'road' ? hw : clamp(r.w * .4, 8, 30); El(x, y + 1, gw, 2 + 5 * ov, `rgba(78,118,58,${(.4 + .5 * ov).toFixed(3)})`, Math.PI, 6.2832); for (let k = 0; k < Math.round(ov * 7); k++) Ci(x + (h01(sd + k * 7) - .5) * gw * 1.6, y - 1 - h01(sd + k * 11) * (y - top) * ov, 2 + 2 * ov, k % 2 ? '#56803c' : '#4a6e35'); }
     pk(x - Math.max(8, hw), top - 3, x + Math.max(8, hw), y + 3, 3, 'ruin', { name: RUIN_NAME[r.k] || 'Ruins', r });
   }
+}
+
+/* ---------- the narrator (NAR-01): each finished age retold as a short story ---------- */
+// W.ages keeps one record per age of the world, oldest first: { e (the age), y (year it began), n (where it began in the whole
+// story, as a line number), cyc (rise of humanity), v: { name, trait, color } (the people whose chronicler tells it), y1/n1 once
+// it has ended, tale: { t, m (model), n (last line it covers), at (year told) } once told }. A line's number is W.histLost + its
+// index in W.hist, so the numbers stay true when the oldest lines fade. An age begins when the first people enters it, and the
+// first age of a world or of a new rise is told by the people who led humanity out of it.
+// The narrator is off by default, and nothing leaves the page while it is off. When it is on, each age that ends is sent as a
+// compact summary of its own lines (never a prompt) to a small proxy (narrator/ in the repository) that asks an open model on
+// Cloudflare's free Workers AI. Past the free daily allowance the proxy answers "daily limit" and the narrator waits for 00:00 UTC.
+// A story is kept only if it names nothing from outside its age and gives no year outside it (narrCheck); otherwise, and
+// whenever the proxy cannot be reached, the age keeps its plain chronicle.
+const NARR_URL = '';                  // the deployed proxy (narrator/README.md); empty until one is deployed: set one from the Narrator button
+const NARR_AGES = 160, NARR_TALE = 3000, NARR_MIN = 3, NARR_LINES = 120, NARR_CHARS = 12000, NARR_LINE = 240, NARR_WAIT = 45000, NARR_TRIES = 3, NARR_SHOW = 12;
+const NARR_KIND = { era: 0, fate: 1, war: 2, world: 3, event: 4, rule: 5, nature: 6, react: 7 };
+// names a story about this fictional world must never use unless its own age's record does
+const NARR_REAL = ['Rome', 'Roman', 'Romans', 'Greece', 'Greek', 'Greeks', 'Egypt', 'Egyptian', 'Egyptians', 'China', 'Chinese', 'India', 'Persia', 'Persian', 'Babylon', 'Mesopotamia', 'Europe', 'European', 'America', 'American', 'Americans', 'Africa', 'Asia', 'England', 'English', 'France', 'Germany', 'Russia', 'Japan', 'Jesus', 'Christ', 'Christian', 'Christians', 'Islam', 'Muslim', 'Buddha', 'Caesar', 'Napoleon', 'Trisolaris', 'Trisolaran', 'Trisolarans', 'Santi'];
+// American spellings a story may slip into, and the British ones the game uses
+const NARR_UK = { color: 'colour', colors: 'colours', colored: 'coloured', colorful: 'colourful', civilization: 'civilisation', civilizations: 'civilisations', honor: 'honour', honors: 'honours', honored: 'honoured', favor: 'favour', favors: 'favours', favored: 'favoured', favorite: 'favourite', labor: 'labour', labors: 'labours', labored: 'laboured', neighbor: 'neighbour', neighbors: 'neighbours', neighboring: 'neighbouring', harbor: 'harbour', harbors: 'harbours', armor: 'armour', rumor: 'rumour', rumors: 'rumours', splendor: 'splendour', valor: 'valour', vigor: 'vigour', savior: 'saviour', endeavor: 'endeavour', behavior: 'behaviour', center: 'centre', centers: 'centres', theater: 'theatre', gray: 'grey', traveler: 'traveller', travelers: 'travellers', traveled: 'travelled', traveling: 'travelling', plow: 'plough', plows: 'ploughs', plowed: 'ploughed', defense: 'defence', offense: 'offence', organized: 'organised', organize: 'organise', realized: 'realised', realize: 'realise', recognized: 'recognised', fiber: 'fibre', meter: 'metre', jewelry: 'jewellery', mold: 'mould', marvelous: 'marvellous', fulfill: 'fulfil', skeptical: 'sceptical', somber: 'sombre', luster: 'lustre', sulfur: 'sulphur', ax: 'axe' };
+const NARR_ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' };
+const NARR = { on: false, url: '', q: [], busy: null, fail: {}, down: 0, back: 0, st: '', unread: 0, sent: 0, lastBad: null };
+const histN = () => (W.histLost || 0) + W.hist.length;
+const narrModel = m => String(m || '').replace(/[^\w.:@\/-]/g, '').slice(0, 60);
+// the free daily allowance comes back at 00:00 UTC (a minute later, to be sure)
+const narrMidnight = (now = Date.now()) => { const d = new Date(now); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) + 60000; };
+const ageKey = r => r.cyc + '.' + r.e + '.' + r.n;
+const ageOpen = () => { const a = W.ages, r = a && a[a.length - 1]; return r && r.n1 == null ? r : null; };
+const voiceOf = c => c ? { name: c.name, trait: TRAITS[c.trait] ? c.trait : 'Curious', color: c.color } : null;
+// a new age of the world begins: the frontier moves on (eraUp) or humanity rises again (riseAgain). The age before it ends
+// at line n (default: now) in year y1 (default: now), and if it had no voice yet, the people leading humanity out of it tells it.
+function ageBegin(e, opener, n, y1, closer) {
+  if (!Array.isArray(W.ages)) W.ages = [];
+  const o = ageOpen(), at = n == null ? histN() : n;
+  if (o) { o.n1 = Math.max(o.n, at); o.y1 = Math.round(y1 == null ? W.year : y1); if (!o.v) o.v = voiceOf(closer || opener); narrEnded(o); }
+  W.ages.push({ e: clamp(e | 0, 0, MAXERA), y: Math.round(W.year), n: at, cyc: W.fates ? W.fates.cycle : 1, v: voiceOf(opener) });
+  if (W.ages.length > NARR_AGES) W.ages.splice(0, W.ages.length - NARR_AGES);
+}
+// the lines of one age (up to line n1), from the whole story
+function ageLines(r, n1) {
+  const L = W.histLost || 0, end = n1 != null ? n1 : r.n1 != null ? r.n1 : histN();
+  return W.hist.slice(Math.max(0, r.n - L), Math.max(0, end - L));
+}
+// a chronicle line as plain words: no markup, no "(… ahead of real history)" notes, entities decoded
+const PLAIN_T = document.createElement('template');
+function plainOf(h) {
+  PLAIN_T.innerHTML = String(h);
+  for (const s of PLAIN_T.content.querySelectorAll('span.delta')) if (/real history/.test(s.textContent)) s.remove();
+  return PLAIN_T.content.textContent.replace(/\s+/g, ' ').replace(/\b([Tt]he) the\b/g, '$1').trim();
+}
+const narrable = r => ageLines(r).length >= NARR_MIN;
+// what goes to the proxy: the age, its dates, the voice, and its own lines (the same line many times over goes once, with a count;
+// a long age keeps its most telling lines: ages and futures first, then wars, the world, events, rules, nature, reactions)
+function narrSummary(r, n1, avoid, voice) {
+  const raw = ageLines(r, n1); if (raw.length < NARR_MIN) return null;
+  const seen = new Map(), L = [];
+  raw.forEach((e, i) => {
+    let t = plainOf(e.h); if (!t) return;
+    if (t.length > NARR_LINE) t = t.slice(0, NARR_LINE - 1).replace(/\s+\S*$/, '') + '…';
+    const k = e.k + '|' + t, o = seen.get(k); if (o) { o.x++; return; }
+    const l = { i, y: e.y, k: NARR_KIND[e.k] != null ? e.k : 'world', t, x: 1 }; seen.set(k, l); L.push(l);
+  });
+  const rank = (a, b) => (NARR_KIND[a.k] - NARR_KIND[b.k]) || (a.i - b.i);
+  let keep = L.length > NARR_LINES ? L.slice().sort(rank).slice(0, NARR_LINES) : L.slice();
+  let chars = keep.reduce((s, l) => s + l.t.length, 0);
+  if (chars > NARR_CHARS) { keep.sort(rank); while (chars > NARR_CHARS && keep.length > NARR_MIN) chars -= keep.pop().t.length; }
+  keep.sort((a, b) => a.i - b.i);
+  const open = r.n1 == null || (n1 != null && n1 < r.n1), v = voice !== undefined ? voice : r.v || (open ? voiceOf(leader()) : null);
+  return { v: 1, age: r.e, cycle: clamp(r.cyc | 0, 1, 99), from: fmtYear(r.y), to: r.n1 != null && !open ? fmtYear(r.y1) : null, people: v ? v.name : null, trait: v ? v.trait : null, open, faded: r.n < (W.histLost || 0),
+    lines: keep.map(l => ({ y: fmtYear(l.y), k: l.k, t: l.t, ...(l.x > 1 ? { x: Math.min(999, l.x) } : {}) })), avoid: (avoid || []).filter(a => a && a.length <= 40).slice(0, 16) };
+}
+// every name this world knows: its peoples, colonies, bases, ships, worlds, stars, ages, futures and the names its chronicle bolds
+function narrNames() {
+  const s = new Set(), add = x => { if (typeof x !== 'string') return; x = x.replace(/^the\s+/i, '').replace(/[.:!,;]+$/, '').trim(); if (x.length >= 3 && x.length <= 40) s.add(x); };
+  for (const c of W.civs) add(c.name);
+  for (const k of W.colonies || []) add(k.name);
+  for (const b of W.bases || []) add(b.name);
+  for (const x of [...(W.ships || []), ...(W.lost || []), ...(W.stars || [])]) { add(x.name); add(x.world); }
+  for (const st of XSTARS) add(st[0]);
+  for (const E of ERAS) add(E.name);
+  for (const id in FATES) add(FATES[id].name);
+  for (const id in ENDINGS) add(ENDINGS[id].name);
+  for (const nm of [...NAMES, 'Hevari', 'Hevar', 'Halveri']) add(nm);
+  for (const e of W.hist) for (const m of e.h.matchAll(/<b[^>]*>([^<]{3,60})<\/b>/g)) add(plainOf(m[1]));
+  return s;
+}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// A story may name only what its own age's record names, give only years inside the age, and be of a sensible length.
+// Returns what is wrong with it (empty: it can be kept).
+function narrCheck(t, r, n1, voice) {
+  const bad = [], lines = ageLines(r, n1), low = lines.map(e => plainOf(e.h)).join('\n').toLowerCase();
+  const own = new Set([ERAS[r.e].name]); if (r.v) own.add(r.v.name); if (voice) own.add(voice);
+  const named = w => new RegExp('(^|[^\\p{L}\\p{N}])' + reEsc(w) + '(?![\\p{L}\\p{N}])', 'u').test(t);
+  for (const w of narrNames()) if (!own.has(w) && !low.includes(w.toLowerCase()) && named(w)) bad.push(w);
+  for (const w of NARR_REAL) if (!low.includes(w.toLowerCase()) && named(w)) bad.push(w);
+  const ys = lines.map(e => e.y), end = r.n1 != null && (n1 == null || n1 >= r.n1) ? r.y1 : W.year;
+  const y0 = Math.min(r.y, ...ys), y1 = Math.max(end, ...ys), tol = Math.max(5, (y1 - y0) * .03);
+  for (const m of t.matchAll(/\b(\d{1,3}(?:,\d{3})+|\d+)\s*(BCE|BC|CE|AD)\b/g)) { const v = +m[1].replace(/,/g, ''), y = m[2][0] === 'B' ? -v : v; if (y < y0 - tol || y > y1 + tol) bad.push(m[0]); }
+  const words = t.split(/\s+/).filter(Boolean).length; if (words < 40) bad.push('too short'); else if (words > 450) bad.push('too long');
+  return [...new Set(bad)];
+}
+// a story as plain prose: no markup, no title, no lists, paragraphs kept, British spelling
+function narrClean(t) {
+  t = String(t == null ? '' : t).replace(/\r\n?/g, '\n').replace(/&(amp|lt|gt|quot|apos|#39|nbsp);/g, (m, x) => NARR_ENT[x])
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '').replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+  t = t.split('\n').map(l => l.replace(/^\s{0,3}(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+|>\s?)/, '').replace(/\*\*|__/g, '').replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,;:!?]|$)/g, '$1$2')).join('\n');
+  let ps = t.split(/\n\s*\n+/).map(p => p.replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim()).filter(Boolean);
+  if (ps.length > 1 && ps[0].split(' ').length <= 8 && !/[.!?…]["’”)]?$/.test(ps[0])) ps = ps.slice(1);
+  t = ps.join('\n\n').replace(/\b[A-Za-z]+\b/g, w => { const u = NARR_UK[w.toLowerCase()]; return !u ? w : w === w.toUpperCase() && w.length > 1 ? u.toUpperCase() : w[0] !== w[0].toLowerCase() ? u[0].toUpperCase() + u.slice(1) : u; });
+  if (t.length > NARR_TALE) t = t.slice(0, NARR_TALE).replace(/[^.!?…]*$/, '') || t.slice(0, NARR_TALE);
+  return t.trim();
+}
+async function narrFetch(S) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), NARR_WAIT);
+  try {
+    let res; try { res = await fetch(NARR.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S), signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); }
+    catch (e) { throw { why: ctl.signal.aborted ? 'slow' : 'unreachable' }; }
+    let d = null; try { d = await res.json(); } catch (e) { if (ctl.signal.aborted) throw { why: 'slow' }; }
+    if (!res.ok) throw { why: d && typeof d.error === 'string' ? d.error.slice(0, 40) : 'error ' + res.status, status: res.status };
+    if (!d || typeof d.text !== 'string' || !d.text.trim()) throw { why: 'empty', status: 502 };
+    return d;
+  } finally { clearTimeout(tm); }
+}
+// an age has ended: with the narrator on, it is queued for telling
+function narrEnded(r) { if (NARR.on && NARR.url && narrable(r)) narrQueue(r); }
+function narrQueue(r, again) {
+  const k = ageKey(r); if (NARR.busy === k) return;
+  NARR.q = NARR.q.filter(q => q.w === W && q.k !== k);
+  if (again) { delete NARR.fail[k]; NARR.down = 0; NARR.q.unshift({ w: W, k, again: true }); } else NARR.q.push({ w: W, k });
+}
+// tells the next queued age, one at a time (called a few times a second from the frame loop; tests await what it returns)
+function narrPump() {
+  if (NARR.busy) return NARR.busy_p;
+  if (!NARR.on || !NARR.url || Date.now() < NARR.down) return null;
+  NARR.q = NARR.q.filter(q => q.w === W);
+  while (NARR.q.length) {
+    const q = NARR.q.shift(), r = W.ages.find(a => ageKey(a) === q.k);
+    if (r && (q.again || !r.tale || r.tale.n < (r.n1 != null ? r.n1 : histN())) && narrable(r)) return narrTell(r);
+  }
+  return null;
+}
+async function narrIdle() { for (let i = 0; i < 400; i++) { const p = narrPump(); if (!p) return NARR.st; await p; } return NARR.st; }
+function narrTell(r) {
+  const w0 = W, k = ageKey(r), n1 = r.n1 != null ? r.n1 : histN(), tv = r.v || (r.n1 == null ? voiceOf(leader()) : null);
+  NARR.busy = k;
+  const run = (async () => {
+    await 0;
+    let avoid = [], res = 'few';
+    try {
+      for (let a = 0; a < 2; a++) {
+        if (W !== w0 || !W.ages.includes(r)) { res = 'gone'; break; }
+        const S = narrSummary(r, n1, avoid, tv); if (!S) { res = 'few'; break; }
+        NARR.sent++;
+        const d = await narrFetch(S);
+        if (W !== w0 || !W.ages.includes(r)) { res = 'gone'; break; }   // the world changed while the narrator was speaking
+        const t = narrClean(d.text), bad = t ? narrCheck(t, r, n1, S.people) : ['empty'];
+        if (!bad.length) { r.tale = { t, m: narrModel(d.model), n: n1, at: Math.round(W.year), ...(tv && !r.v ? { v: tv } : {}) }; res = 'told'; break; }
+        res = 'unfaithful'; NARR.lastBad = { k, bad };
+        avoid = [...new Set([...avoid, ...bad.filter(x => /^\p{L}/u.test(x) && !/^too /.test(x))])];
+      }
+      if (res === 'told') { delete NARR.fail[k]; NARR.back = 0; if (W === w0) { NARR.unread++; toast(`The narrator has retold the ${ERAS[r.e].name}. Open Story in the chronicle to read it.`); } }
+      else if (res === 'unfaithful') NARR.fail[k] = { n: NARR_TRIES, why: 'unfaithful' };
+    } catch (e) {
+      const why = e && typeof e.why === 'string' ? e.why : 'unreachable', st = e && e.status | 0;
+      if (st === 429 && why === 'daily limit') {                                          // the day's free stories are used up: not this age's fault
+        NARR.fail[k] = { n: (NARR.fail[k] || {}).n || 0, why }; NARR.down = narrMidnight();
+        if (W === w0) NARR.q.unshift({ w: w0, k });
+        res = 'daily'; return res;
+      }
+      const f = NARR.fail[k] = { n: ((NARR.fail[k] || {}).n || 0) + 1, why };
+      if (st === 400 || st === 413 || st === 415) f.n = NARR_TRIES;                       // the proxy will never take this one
+      NARR.back = st === 403 ? 600000 : Math.min(600000, NARR.back ? NARR.back * 2 : 20000); NARR.down = Date.now() + NARR.back;
+      if (f.n < NARR_TRIES && W === w0) NARR.q.push({ w: w0, k });
+      res = st === 403 ? 'refused' : 'down';
+    } finally { NARR.busy = null; NARR.busy_p = null; NARR.st = res; narrUI(); }
+    return res;
+  })();
+  NARR.busy_p = run; narrUI();
+  return run;
+}
+function narrSet(on, url) {
+  if (url != null) { NARR.url = narrUrlOk(url) ? String(url).trim() : ''; lsSet('aoh.narr.url', NARR.url); }
+  if (on != null) { NARR.on = !!on; lsSet('aoh.narr', NARR.on ? '1' : '0'); }
+  NARR.down = 0; NARR.back = 0; NARR.fail = {}; if (!NARR.on) NARR.q = [];
+  const b = $('#narrBtn'); if (b) b.setAttribute('aria-pressed', String(NARR.on));
+  narrUI(); return { on: NARR.on, url: NARR.url };
+}
+const narrUrlOk = u => typeof u === 'string' && u.trim().length < 300 && /^https?:\/\/[^\s"'<>\\]+$/i.test(u.trim());
+function narrStatus() {
+  if (!NARR.on) return 'The narrator is off. The stories it has told stay here.';
+  if (!NARR.url) return 'The narrator is on but has no address yet, so each age keeps its plain chronicle.';
+  if (NARR.busy) return 'The narrator is telling an age…';
+  if (NARR.st === 'refused') return 'The narrator refused this page’s address, so each age keeps its plain chronicle.';
+  if (NARR.st === 'daily' && Date.now() < NARR.down) return `The narrator has told all the stories its free allowance allows today. It starts again at ${new Date(NARR.down).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (midnight UTC); until then each age keeps its plain chronicle.`;
+  if (Date.now() < NARR.down) return 'The narrator could not be reached. It will try again in a while; until then each age keeps its plain chronicle.';
+  return 'The narrator is on: each age is retold when it ends.';
+}
+// the Story view of the whole chronicle: every age, its story or its plain chronicle
+function narrStoryHTML(old) {
+  const A = (W.ages || []).slice(), can = NARR.on && NARR.url && !NARR.busy;
+  const rows = A.map(r => {
+    const k = ageKey(r), lines = ageLines(r), open = r.n1 == null, E = ERAS[r.e];
+    const dt = `${fmtYear(r.y)} – ${open ? 'now' : fmtYear(r.y1)}${r.cyc > 1 ? ' · ' + (ORD[Math.min(7, r.cyc)] || 'later') + ' rise' : ''}`;
+    let body = '';
+    const tale = r.tale, part = tale && tale.n < (open ? histN() : r.n1);
+    const tv = tale && (tale.v || r.v);
+    if (tale) body = `<div class="tt">${tale.t.split(/\n\n+/).map(p => `<p>${esc(p)}</p>`).join('')}</div><p class="by">${part ? 'The story so far, told' : 'Told'} in the voice of ${tv ? `${nm(tv)}, a ${esc(tv.trait)} people` : 'the chroniclers of this world'}.</p>`;
+    else {
+      const f = NARR.fail[k], why = NARR.busy === k ? 'The narrator is telling this age…' : lines.length < NARR_MIN ? (r.n < (W.histLost || 0) && !lines.length ? 'This age has faded from the record.' : 'Too little was written in this age for a story.') : f && f.why === 'unfaithful' ? 'The narrator’s telling named things from outside this age, so the plain chronicle stands.' : f && f.why === 'daily limit' ? 'The narrator’s free stories for today are used up; this age will be told after midnight UTC.' : f ? 'The narrator could not be reached, so the plain chronicle stands.' : open ? 'This age is still unfolding.' : 'The plain chronicle:';
+      const sh = lines.slice(0, NARR_SHOW);
+      body = `<p class="hnote">${esc(why)}</p>${sh.length ? `<ul class="log">${sh.map(e => `<li class="k-${e.k}"><time>${esc(fmtYear(e.y))}</time><p>${e.h}</p></li>`).join('')}</ul>` : ''}${lines.length > NARR_SHOW ? `<p class="hnote">…and ${(lines.length - NARR_SHOW).toLocaleString('en-US')} more lines in the chronicle.</p>` : ''}`;
+    }
+    const btn = lines.length >= NARR_MIN && NARR.busy !== k ? `<div class="acts"><button class="btn" type="button" data-tell="${esc(k)}"${can ? '' : ' disabled'}>${tale ? (open && part ? 'Tell the story so far' : 'Tell it again') : open ? 'Tell the story so far' : 'Tell this age'}</button></div>` : '';
+    return `<article class="tale" data-age="${esc(k)}"><h4>The ${esc(E.name)}<span>${esc(dt)}</span></h4>${body}${btn}</article>`;
+  });
+  if (!old) rows.reverse();
+  return `<p class="narrst" id="narrSt">${esc(narrStatus())}${NARR.on ? ` <button class="btn" type="button" id="narrAddr">${NARR.url ? 'Change address' : 'Set the address'}</button>` : ''}</p>${rows.join('') || '<p class="hnote">No age has begun yet.</p>'}`;
+}
+// keeps the Story buttons and an open Story view up to date
+function narrUI() {
+  const any = NARR.on || (W && Array.isArray(W.ages) && W.ages.some(r => r.tale));
+  for (const id of ['#storyBtn', '#fsStory']) { const b = $(id); if (!b) continue; if (b.hidden === !!any) b.hidden = !any; const ct = NARR.unread ? ` · ${NARR.unread} new` : ''; if (b.dataset.ct !== ct) { b.dataset.ct = ct; b.textContent = 'Story' + ct; } }
+  const s = $('#hStory'); if (s && !s.hidden) { const h = narrStoryHTML(s.dataset.old === '1'); if (s.dataset.h !== h) { const top = s.scrollTop; s.innerHTML = h; s.dataset.h = h; s.scrollTop = top; } }
+}
+// the narrator's address: a small dialog (the narrator runs only through its proxy)
+function narrAddrDialog(turnOn, after) {
+  openModal(`<h3 id="dlgTitle">The narrator</h3><p>The narrator retells each age of this world as a short story, in the voice of the people who led it and the way that age would have told it. An open language model on Cloudflare’s free Workers AI writes it, through a small proxy (narrator/ in the game’s repository). Only the lines of the age go to it, and when the day’s free stories are used up the narrator waits until midnight UTC.</p>
+    <p><label for="narrUrl">Address of the narrator</label><br><input type="url" id="narrUrl" placeholder="https://…" value="${esc(NARR.url)}" style="width:100%;margin-top:4px;padding:5px 8px;background:var(--ink);border:1px solid var(--stone);border-radius:2px;color:var(--parchment)"></p><p class="hnote" id="narrMsg" role="status" style="font-size:12.5px;color:var(--dim)"></p>
+    <div class="row"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="button" id="narrSave">${turnOn ? 'Turn the narrator on' : 'Save'}</button></div>`);
+  $('#narrSave').onclick = () => { const u = $('#narrUrl').value.trim(); if (!narrUrlOk(u)) { $('#narrMsg').textContent = 'That is not a web address (it starts with https://).'; return; } narrSet(turnOn ? true : null, u); closeModal(); toast(NARR.on ? 'The narrator is on. Each age is retold when it ends.' : 'Narrator address saved.'); if (after) after(); };
+}
+// Old saves have no W.ages: the ages are found again in the whole story, from the lines where a people first enters a new age
+// and the lines where humanity rises again. The current rise's starting age comes from the peoples' own records.
+function agesFromHist(w) {
+  const L = w.histLost || 0, H = w.hist, out = [], ps = H.map(e => e.k === 'world' || e.k === 'era' ? plainOf(e.h) : '');
+  const rises = []; H.forEach((e, i) => { if (e.k === 'world' && /rise of humanity begins/.test(ps[i])) rises.push([i > 0 && H[i - 1].k === 'world' && / pass in darkness\./.test(ps[i - 1]) ? i - 1 : i, i]); });
+  const cycNow = w.fates && w.fates.cycle || 1, voice = i => { const m = /<b[^>]*>([^<]+)<\/b>/.exec(H[i].h), c = m && w.civs.find(x => x.name === plainOf(m[1])); return c ? voiceOf(c) : null; };
+  // (only a people moves the frontier: free colonies log their own ages too, without a bold name)
+  const enterOf = i => { if (H[i].k !== 'era' || !/<b[^>]*>/.test(H[i].h)) return -1; const m = /enter the ([A-Z][a-z]+ Age)\./.exec(ps[i]); return m ? ERAS.findIndex(E => E.name === m[1]) : -1; };
+  const segs = [[0, H.length]]; for (const [j] of rises) { segs[segs.length - 1][1] = j; segs.push([j, H.length]); }
+  segs.forEach(([a, b], s) => {
+    const cyc = Math.max(1, cycNow - (segs.length - 1 - s));
+    let top = -1;
+    if (s > 0) {   // a new rise: it began in the age its leading people started from
+      const yRise = H[rises[s - 1][1]].y, yPrev = a > 0 ? H[a - 1].y : -Infinity;
+      if (s === segs.length - 1) {   // the peoples of this rise still keep the age each began in (born later: a later year)
+        for (const c of w.civs) { const ks = Object.keys(c.reached || {}).map(Number).filter(Number.isFinite); if (!ks.length) continue; const k0 = Math.min(...ks), y0 = c.reached[k0]; if (y0 >= yPrev && y0 <= yRise) top = Math.max(top, k0); }
+      }
+      if (top < 0) {   // an older rise: the ages named as the peoples began again, and the first age entered by those who began quietly in the Prehistoric or Stone Age
+        for (let i = a - 1; i >= 0 && H[i].k === 'world'; i--) { const m = /begin again in the ([A-Z][a-z]+ Age)\./.exec(ps[i]); if (m) top = Math.max(top, ERAS.findIndex(E => E.name === m[1])); }
+        const firstIn = {}; for (let i = a; i < b; i++) { const e = enterOf(i); if (e < 0) continue; const v = voice(i), nmv = v ? v.name : i; if (firstIn[nmv] == null) firstIn[nmv] = e - 1; }
+        top = Math.max(0, top, ...Object.values(firstIn).filter(e => e <= 1));
+      }
+      out.push({ e: clamp(top, 0, MAXERA), y: yRise, n: L + a, cyc, v: null });
+    } else if (!L && cyc === 1 && H.length && /gather around their fires/.test(plainOf(H[0].h))) { top = 0; out.push({ e: 0, y: H[0].y, n: 0, cyc, v: null }); }
+    else if (L && H.length) {   // the oldest lines have faded: the age in force at the oldest kept line comes from the years the peoples reached each age
+      // (this rise's peoples keep them all; of an older rise only the peoples that died before the next rise still do, so there it may fall short)
+      const ks = c => Object.keys(c.reached || {}).map(Number).filter(Number.isFinite), st = c => { const k = ks(c); return k.length ? c.reached[Math.min(...k)] : null; };
+      const a0 = Math.min(...w.civs.filter(c => c.alive && st(c) != null).map(st)), yR = segs.length > 1 ? H[rises[0][1]].y : Infinity, yL = H[0].y;
+      const set = segs.length > 1 ? w.civs.filter(c => ks(c).length && Math.max(...ks(c).map(k => c.reached[k])) < yR) : w.civs.filter(c => st(c) != null && (cyc === 1 || st(c) >= a0));
+      let f = null; for (const c of set) for (const k in c.reached) { const e = +k, y = c.reached[k]; if (Number.isFinite(e) && y < yL && (!f || e > f.e || (e === f.e && y < f.y))) f = { e, y, c }; }
+      if (f) { top = f.e; out.push({ e: clamp(f.e, 0, MAXERA), y: f.y, n: L - 1, cyc, v: voiceOf(f.c) }); }
+    }
+    // (the Planetary Age opens one line early, with the people stepping past the edge of the stars)
+    for (let i = a; i < b; i++) { const e = enterOf(i); if (e > top) { top = e; const j = i > a && H[i - 1].k === 'era' && /step past the edge of the stars/.test(ps[i - 1]) ? i - 1 : i; out.push({ e, y: H[j].y, n: L + j, cyc, v: voice(i) }); } }
+  });
+  for (let i = 0; i < out.length - 1; i++) { out[i].n1 = out[i + 1].n; out[i].y1 = s1(out, i); if (!out[i].v) { const nx = out[i + 1]; if (nx.cyc === out[i].cyc) out[i].v = nx.v; } }
+  function s1(o, i) { return o[i + 1].cyc !== o[i].cyc ? H[Math.max(0, o[i + 1].n - L - 1)].y : o[i + 1].y; }
+  return out.slice(-NARR_AGES);
+}
+function sanVoice(v) { return v && typeof v === 'object' && typeof v.name === 'string' && v.name.trim() ? { name: v.name.trim().slice(0, 20), trait: TRAITS[v.trait] ? v.trait : 'Curious', color: /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : '#c9a27c' } : null; }
+function sanTale(t, n0, n1) {
+  if (!t || typeof t !== 'object' || typeof t.t !== 'string') return null;
+  const x = narrClean(t.t); if (!x) return null;
+  const v = sanVoice(t.v);
+  return { t: x, m: narrModel(t.m), n: Number.isFinite(+t.n) ? clamp(Math.round(+t.n), n0, n1) : n1, at: Number.isFinite(+t.at) ? clamp(Math.round(+t.at), -2e5, 1e6) : 0, ...(v ? { v } : {}) };
+}
+// W.ages from a save: every number clamped, in order, one record per age, each closed where the next begins; old saves rebuild it
+function sanAges(a, w) {
+  if (!Array.isArray(a)) return agesFromHist(w);
+  const N = (w.histLost || 0) + w.hist.length, out = [], keys = new Set(), yr = v => clamp(Math.round(+v), -2e5, 1e6);
+  for (const r of a.slice(-NARR_AGES)) {
+    if (!r || typeof r !== 'object' || !Number.isFinite(+r.n)) continue;
+    const e = clamp(Math.round(+r.e) || 0, 0, MAXERA), n = clamp(Math.round(+r.n), 0, N), p = out[out.length - 1];
+    if (p && n < p.n) continue;
+    const o = { e, y: Number.isFinite(+r.y) ? yr(r.y) : ERAS[e].start, n, cyc: clamp(Math.round(+r.cyc) || 1, 1, 99), v: sanVoice(r.v) };
+    if (r.n1 != null && Number.isFinite(+r.n1)) { o.n1 = clamp(Math.round(+r.n1), n, N); o.y1 = Number.isFinite(+r.y1) ? yr(r.y1) : o.y; }
+    if (keys.has(ageKey(o))) continue; keys.add(ageKey(o));
+    const tl = sanTale(r.tale, n, o.n1 != null ? o.n1 : N); if (tl) o.tale = tl;
+    out.push(o);
+  }
+  for (let i = 0; i < out.length - 1; i++) { const r = out[i], nx = out[i + 1]; if (r.n1 == null || r.n1 > nx.n) { r.n1 = nx.n; r.y1 = nx.y; } if (r.tale) r.tale.n = Math.min(r.tale.n, r.n1); }
+  return out.length ? out : agesFromHist(w);
 }
 
 /* ---------- layout of settlements ---------- */
@@ -6935,6 +7244,7 @@ function infoContent(key) {
     return [f.name, h];
   }
   if (key === 'ctl:borders') return ['Borders', '<p>Each people decides how far to open its border to every people it has met, by its relations, its needs and its character. The stricter of the two wishes wins. You cannot set a border, but events change how peoples feel about each other. Busy borders carry food, knowledge, culture and people, and sometimes trouble.</p>' + row('Closed', 'only refugees and smugglers slip through') + row('Guarded', 'merchants may pass') + row('Open', 'merchants, scholars, pilgrims and tourists come and go') + row('Allied', 'long friendship, whole families may move') + row('Shut at once by', 'war and plague')];
+  if (key === 'ctl:narr') return ['Narrator', '<p>An optional storyteller. When an age ends, its own lines in the chronicle go to an open language model (on Cloudflare’s free Workers AI) through a small proxy, and it retells the age as a short story, in the voice of the people who led it and the way that age would have told it. Read them under Story in the chronicle, where you can also ask for any age.</p><p>Off by default: while it is off, nothing leaves this page. A story that names anything from outside its own age is not kept, and when the narrator cannot be reached, each age keeps its plain chronicle.</p>' + row('Now', narrStatus())];
   if (key === 'ctl:random') return ['Random history', '<p>Lets history happen on its own: droughts, floods, plagues, inventors, prophets, migrations and eruptions arrive by chance. Turn it off to decide everything yourself.</p>'];
   if (key === 'tool:erase') return ['Remove', '<p>Click near an element to take it away, or click a crater to fill it in.</p>'];
   if (key === 'tool:inspect') return ['Look', '<p>Click a people to select it. Hover anything on the map for its name.</p>'];
@@ -7157,6 +7467,7 @@ function updateUI() {
   if (TIP.cur && (TIP.cur.orb ? !spaceTipLive(TIP.cur.orb) : V.b)) { TIP.over = false; hideTip(0); }
   if (popFor && popFor.closest('#labInfo') && $('#pop').classList.contains('show')) { const c = infoContent(popFor.dataset.info); if (c) { const ph = `<strong>${esc(c[0])}</strong>${c[1]}`; if ($('#pop').dataset.h !== ph) { $('#pop').innerHTML = ph; $('#pop').dataset.h = ph; } } else hidePop(0, true); }
   if (TIP.cur && TIP.open) { const td = $('#tip .td'); if (td) { const b = tipBody(TIP.cur)[1]; if (td.innerHTML !== b) td.innerHTML = b; } }
+  narrUI();
 }
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 function updateFutures() {
@@ -7432,7 +7743,8 @@ function sanitizeWorld(d) {
   const chronE = e => { const o = { y: n(e.y, -2e5, 1e6), k: ['era', 'event', 'react', 'war', 'world', 'rule', 'nature', 'fate'].includes(e.k) ? e.k : 'world', h: sanitizeHTML(e.h) }; if (e.sh != null && Number.isFinite(+e.sh)) o.sh = n(e.sh, 0, 1e9) | 0; return o; };
   w.chron = (Array.isArray(d.chron) ? d.chron : []).slice(0, 260).filter(e => e && typeof e.h === 'string').map(chronE);
   // the full story; saves from before it existed start from the lines the chronicle still holds
-  w.hist = Array.isArray(d.hist) ? d.hist.slice(-HIST_MAX).filter(e => e && typeof e.h === 'string').map(chronE) : w.chron.slice().reverse(); w.histLost = Array.isArray(d.hist) ? n(d.histLost, 0, 1e9) | 0 : 0;
+  w.hist = Array.isArray(d.hist) ? d.hist.slice(-HIST_MAX).filter(e => e && typeof e.h === 'string').map(chronE) : w.chron.slice().reverse(); w.histLost = Array.isArray(d.hist) ? (n(d.histLost, 0, 1e9) | 0) + Math.max(0, d.hist.length - HIST_MAX) : 0;   // lines cut here have faded too
+  w.ages = sanAges(d.ages, w);   // NAR-01 the ages of the world and their stories
   return w;
 }
 function sanitizeCustom(d) {
@@ -7728,15 +8040,16 @@ function renderFsLog() {
 }
 // "See all": the whole story of this world in one window, with the same filters as the chronicle, a search box and either order
 const HIST_K = [['all', 'All'], ['era', 'Ages'], ['event', 'Events'], ['react', 'Reactions'], ['war', 'Wars'], ['nature', 'Nature'], ['fate', 'Futures'], ['world', 'World']];
-function openHistory() {
+function openHistory(view) {
   if (!W) return;
+  const hasStory = NARR.on || (W.ages || []).some(r => r.tale);
   const H = W.hist, first = H[0], last = H[H.length - 1];
   const span = H.length ? `${H.length.toLocaleString('en-US')} line${H.length === 1 ? '' : 's'}, from ${esc(fmtYear(first.y))} to ${esc(fmtYear(last.y))}.` : 'Nothing has happened yet.';
   const lost = W.histLost ? ` The ${W.histLost.toLocaleString('en-US')} oldest lines have faded from the record.` : '';
   openModal(`<div class="hist-wrap"><h3 id="dlgTitle">The whole chronicle</h3><p class="hnote">${span}${lost}</p>
-    <div class="hbar"><div class="filters" id="hFilters" role="group" aria-label="Show in the whole chronicle" style="margin:0">${HIST_K.map(([k, l]) => `<button class="btn" type="button" data-hf="${k}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}</div></div>
+    <div class="hbar"><div class="filters" id="hFilters" role="group" aria-label="Show in the whole chronicle" style="margin:0">${HIST_K.map(([k, l]) => `<button class="btn" type="button" data-hf="${k}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}${hasStory ? '<button class="btn" type="button" data-hf="story" aria-pressed="false">Story</button>' : ''}</div></div>
     <div class="hbar"><input type="search" id="hSearch" placeholder="Search: a people, a war, a year…" aria-label="Search the whole chronicle"><button class="btn" type="button" id="hOrder" aria-pressed="false">Oldest first</button><span class="hnote" id="hCount" style="margin:0" aria-live="polite"></span></div></div>
-    <ul class="log" id="hLog" data-filter="all"></ul>
+    <ul class="log" id="hLog" data-filter="all"></ul><div class="story" id="hStory" hidden aria-live="polite"></div>
     <div class="row"><button class="btn primary" type="button" data-close autofocus>Close</button></div>`);
   $('#dialog').classList.add('hist');
   const ul = $('#hLog'), st = { old: false };
@@ -7751,10 +8064,18 @@ function openHistory() {
     ul.innerHTML = list.map(e => `<li class="k-${e.k}${e.sh != null ? ' shiplink' : ''}"${e.sh != null ? ` data-sh="${e.sh}" tabindex="0" role="button" title="Show this ship"` : ''}><time>${esc(fmtYear(e.y))}</time><p>${e.h}${e.sh != null ? '<span class="go" aria-hidden="true"> ⟶</span>' : ''}</p></li>`).join('') + '<li class="none" id="hNone" hidden>Nothing matches.</li>';
     ul.scrollTop = 0; filt();
   };
-  $('#hFilters').onclick = e => { const b = e.target.closest('[data-hf]'); if (!b) return; $$('#hFilters [data-hf]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); ul.dataset.filter = b.dataset.hf; filt(); };
+  // NAR-01 the Story view: every age, its story or its plain chronicle; search and counts belong to the list
+  const sv = $('#hStory'), story = on => { ul.hidden = on; sv.hidden = !on; $('#hSearch').hidden = on; $('#hCount').hidden = on; if (on) { NARR.unread = 0; sv.dataset.old = st.old ? '1' : '0'; sv.dataset.h = ''; } narrUI(); };
+  $('#hFilters').onclick = e => { const b = e.target.closest('[data-hf]'); if (!b) return; $$('#hFilters [data-hf]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (b.dataset.hf === 'story') { story(true); return; } if (!sv.hidden) story(false); ul.dataset.filter = b.dataset.hf; filt(); };
   $('#hSearch').oninput = filt;
-  $('#hOrder').onclick = () => { st.old = !st.old; $('#hOrder').setAttribute('aria-pressed', String(st.old)); draw(); };
+  $('#hOrder').onclick = () => { st.old = !st.old; $('#hOrder').setAttribute('aria-pressed', String(st.old)); draw(); if (!sv.hidden) { sv.dataset.old = st.old ? '1' : '0'; sv.dataset.h = ''; narrUI(); } };
+  sv.onclick = e => {
+    const t = e.target.closest('[data-tell]');
+    if (t) { const r = (W.ages || []).find(a => ageKey(a) === t.dataset.tell); if (r && NARR.on && NARR.url) { narrQueue(r, true); narrPump(); narrUI(); } return; }
+    if (e.target.closest('#narrAddr')) narrAddrDialog(false, () => openHistory('story'));
+  };
   draw();
+  if (view === 'story' && hasStory) { $$('#hFilters [data-hf]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.hf === 'story'))); story(true); }
 }
 function toggleFsLog(closed) { UI.fslogClosed = closed == null ? !UI.fslogClosed : !!closed; UI.fslogSeen = UI.fslogClosed ? W.chron[0] || null : null; lsSet('aoh.fslogClosed', UI.fslogClosed ? '1' : '0'); renderFsLog(); }
 function setSpeed(s) { UI.speed = s; UI.paused = false; $$('[data-speed]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.speed === s ? 'true' : 'false')); $$('.js-pause').forEach(b => { b.setAttribute('aria-pressed', 'false'); b.textContent = 'Pause'; }); }
@@ -7791,6 +8112,7 @@ function initDOM() {
     openModal(`<h3 id="dlgTitle">Choose the hidden strategist</h3><p>One people will be given a secret plan against the Hevari. No one, not even you, will learn what it is until the end.</p><div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:8px">${alive().map(c => `<button class="btn" type="button" data-tbc="${c.id}" style="border-left:3px solid ${c.color}">${esc(c.name)}</button>`).join('')}</div><div class="row"><button class="btn" type="button" data-close>Let fate decide</button></div>`);
     $('#dialog').querySelectorAll('[data-tbc]').forEach(b => b.onclick = () => { tbChoose(+b.dataset.tbc, 'you'); closeModal(); $('#futBody').dataset.k = ''; updateFutures(); }); });
   UI.fslogClosed = lsGet('aoh.fslogClosed') === '1'; $('#fslogToggle').addEventListener('click', () => toggleFsLog()); $('#seeAll').addEventListener('click', openHistory); $('#fsAll').addEventListener('click', openHistory);
+  $('#storyBtn').addEventListener('click', () => openHistory('story')); $('#fsStory').addEventListener('click', () => openHistory('story'));
   $('#futToggle').addEventListener('click', () => { const box = $('#futures'), closed = box.classList.toggle('closed'); $('#futToggle').setAttribute('aria-expanded', String(!closed)); $('#futBody').dataset.k = ''; updateFutures(); });
   const tipEl = $('#tip');
   tipEl.addEventListener('pointerenter', () => { TIP.over = true; clearTimeout(TIP.t); });
@@ -7847,6 +8169,8 @@ function initDOM() {
   const fsChange = () => { if (!(document.fullscreenElement || document.webkitFullscreenElement) && isFS() && V.fsNative) exitFS(); V.fsNative = !!(document.fullscreenElement || document.webkitFullscreenElement); };
   document.addEventListener('fullscreenchange', fsChange); document.addEventListener('webkitfullscreenchange', fsChange);
   $('#dayBtn').onclick = e => { UI.day = !UI.day; if (!UI.day) V.dayT = .42; e.currentTarget.setAttribute('aria-pressed', UI.day ? 'true' : 'false'); };
+  { const u = lsGet('aoh.narr.url'); NARR.url = narrUrlOk(u || '') ? u.trim() : narrUrlOk(NARR_URL) ? NARR_URL : ''; NARR.on = lsGet('aoh.narr') === '1'; $('#narrBtn').setAttribute('aria-pressed', String(NARR.on)); }
+  $('#narrBtn').onclick = () => { if (NARR.on) { narrSet(false); toast('The narrator is off. Nothing leaves this page now.'); } else if (!NARR.url) narrAddrDialog(true); else { narrSet(true); toast('The narrator is on. Each age is retold when it ends.'); } };
   $('#randBtn').onclick = e => { UI.random = !UI.random; e.currentTarget.setAttribute('aria-pressed', UI.random ? 'true' : 'false'); if (UI.random) W.nextRandom = W.simTime + rand(15, 25); };
   $('#saveBtn').onclick = () => {
     const ok = lsSet('aoh.save.v2', JSON.stringify(serialize()));
@@ -7917,7 +8241,7 @@ function frame(now) {
   if (!UI.paused) { let sdt = rdt * UI.speed; while (sdt > 1e-6) { const h = Math.min(.1, sdt); step(h); sdt -= h; } }
   updateVisuals(UI.paused ? 0 : rdt * Math.min(UI.speed, 3), rdt);
   render();
-  uiT += rdt; if (uiT > .25) { uiT = 0; updateUI(); }
+  uiT += rdt; if (uiT > .25) { uiT = 0; updateUI(); narrPump(); }
   saveT += rdt; if (saveT > 30) { saveT = 0; autosave(); }
   requestAnimationFrame(frame);
 }
@@ -7938,7 +8262,7 @@ function boot(data) {
   requestAnimationFrame(frame);
 }
 try { window.claude?.hot?.snapshot?.(() => ({ world: serialize(), custom: CUSTOM, ui: { cam: V.cam, camY: V.camY, zoom: V.zoom, speed: UI.speed } })); } catch (e) { }
-window.__aoh = { trvTick, trvF, trvFor, trvShock, trvSus, trvTop, trvMove, trvRefugees, trvPeople, trvIncRun, trvAgents, PLAN0: PLAN.map(p => p.mark), trvHaven, trvHavens, trvWhy, trvDoor, trvSpawn, trvKind, trvMode, trvFlee, trvQ, trvLine, sanTrv, freshTrv, TRVC: { TRV_F, TRV_LEARN, TRV_MAX, TRV_KIND }, brdOf, brdGet, brdTick, brdWish, brdLevel, brdAim, brdIll, sanBrd, relGet, relSet, relationsTick, contact, BRDC: { BRD, BRD_AT, BRD_EASE, BRD_WAIT, BRD_ALLY, BRD_ILL }, gdnAllK, ngtDue, FND8: { GDN_ALL_WAR, NGT_DENY, NGT_DUE, GEO_PRESS, PLANET_DOT }, fateHalt, immYouthTick, immRevolt, immVerdict, immClose, immCount, immRv, immSlow, immStill, immRefP, IMM2: { IMM_SLOW, IMM_STILL, IMM_STAG, IMM_REV_T, IMM_REF_K, IMM_YOUNG, IMM_REF_TRAIT }, immTick, immOf, immOnF, immCan, immGap, immStab, immBirth, immDeath, immK, immShare, sanImm, IMM: { IMM_ERA, IMM_TIME, IMM_FADE, IMM_DEATH, IMM_BIRTH, IMM_K, IMM_GAP, IMM_CALM, IMM_PEAK, IMM_RIOT, IMM_TRAIT, IMM_REFUSE }, fcProbation, fcProTick, fcGiftTo, fcQuar, FC2: { FC_GIFT, FC_TURN, FC_GIFT_TECH, FC_GIFTS, FC_HOLD }, fcHold, fcCan, fcWhy, fcPeace, fcTop, fcBegin, fcPick, fcAnswer, fcVotes, fcShare, fcTick, fcEndText, fcLeft, drawEnvoy, sanFc, FC: { FC_PEACE, FC_TYPE, FC_YES, FC_WAIT, FC_NAMES, FC_RESP }, geoSnowTick, geoSnow, geoSnowCool, GEO2: { GEO_TIP, GEO_SNOW_T, GEO_SNOW_RATE, GEO_MELT, GEO_SNOW_COOL, GEO_THAW_AT, GEO_THAW, GEO_HOLD, GEO_QUIT }, geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, skyNow, skyX, refrac, DAY_SEC, horVec, eclToEq, SKYC: { SKY_LAT, SKY_OBL, SKY_YEAR, MOON_INC, MOON_NODE }, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
+window.__aoh = { narr: { NARR, NARR_URL, narrMidnight, narrModel, narrSet, narrPump, narrIdle, narrTell, narrQueue, narrSummary, narrCheck, narrClean, narrNames, narrStoryHTML, narrStatus, narrUI, narrAddrDialog, ageLines, ageBegin, ageOpen, ageKey, agesFromHist, sanAges, histN, plainOf, C: { NARR_MIN, NARR_LINES, NARR_CHARS, NARR_LINE, NARR_TRIES, NARR_SHOW, NARR_AGES, NARR_TALE, NARR_WAIT } }, trvTick, trvF, trvFor, trvShock, trvSus, trvTop, trvMove, trvRefugees, trvPeople, trvIncRun, trvAgents, PLAN0: PLAN.map(p => p.mark), trvHaven, trvHavens, trvWhy, trvDoor, trvSpawn, trvKind, trvMode, trvFlee, trvQ, trvLine, sanTrv, freshTrv, TRVC: { TRV_F, TRV_LEARN, TRV_MAX, TRV_KIND }, brdOf, brdGet, brdTick, brdWish, brdLevel, brdAim, brdIll, sanBrd, relGet, relSet, relationsTick, contact, BRDC: { BRD, BRD_AT, BRD_EASE, BRD_WAIT, BRD_ALLY, BRD_ILL }, gdnAllK, ngtDue, FND8: { GDN_ALL_WAR, NGT_DENY, NGT_DUE, GEO_PRESS, PLANET_DOT }, fateHalt, immYouthTick, immRevolt, immVerdict, immClose, immCount, immRv, immSlow, immStill, immRefP, IMM2: { IMM_SLOW, IMM_STILL, IMM_STAG, IMM_REV_T, IMM_REF_K, IMM_YOUNG, IMM_REF_TRAIT }, immTick, immOf, immOnF, immCan, immGap, immStab, immBirth, immDeath, immK, immShare, sanImm, IMM: { IMM_ERA, IMM_TIME, IMM_FADE, IMM_DEATH, IMM_BIRTH, IMM_K, IMM_GAP, IMM_CALM, IMM_PEAK, IMM_RIOT, IMM_TRAIT, IMM_REFUSE }, fcProbation, fcProTick, fcGiftTo, fcQuar, FC2: { FC_GIFT, FC_TURN, FC_GIFT_TECH, FC_GIFTS, FC_HOLD }, fcHold, fcCan, fcWhy, fcPeace, fcTop, fcBegin, fcPick, fcAnswer, fcVotes, fcShare, fcTick, fcEndText, fcLeft, drawEnvoy, sanFc, FC: { FC_PEACE, FC_TYPE, FC_YES, FC_WAIT, FC_NAMES, FC_RESP }, geoSnowTick, geoSnow, geoSnowCool, GEO2: { GEO_TIP, GEO_SNOW_T, GEO_SNOW_RATE, GEO_MELT, GEO_SNOW_COOL, GEO_THAW_AT, GEO_THAW, GEO_HOLD, GEO_QUIT }, geoStart, geoTick, geoVeil, geoCool, geoBy, geoCan, geoSprayers, sanGeo, temp, chooseResponse, GEO: { GEO_ERA, GEO_HOT, GEO_STOP, GEO_VEIL, GEO_RISE, GEO_COOL, GEO_MON, GEO_W }, ngtBuild, ngtFall, ngtStartEra, ngtYears, ngtKeepers, NGT2: { NGT_BUILD, NGT_PER, NGT_CAP, NGT_KEEP, NGT_LONG, NGT_SHORT, NGT_STEP }, ngtForecast, ngtBelieve, ngtBelief, ngtTick, ngtLeft, sanNgt, NGT: { NGT_ERA, NGT_WARN, NGT_BELIEVE, NGT_SCHOLARS }, speNeedTick, speSupply, speNd, SPENEED: { SPE_NEED, SPE_SHORT, SPE_TRADE, SPE_GOOD }, speTick, speSplit, speCan, speCoast, speOf, speOn, speCount, sanSpe, speColName, SPE, SPECFG: { SPE_ERA, SPE_FATE, SPE_DRIFT, SPE_MAX, SPE_SPACE }, parseCode, simOutPick, simOutTick, simWatch, simOut, simCode, simStory, drawSeams, SIMOUT: { SIM_OUT_RATE, SIM_OUT_GRANT, SIM_OUT_TRAIT }, simAnswer, simPending, simIgnore, simPow, simHide, simTrust, simTr, simAtt, simAnsTick, simBreak, openSimAns, SIMANS: { SIM_ANS, SIM_PROMISE, SIM_TRUST, SIM_ATT, SIM_OBEY, SIM_DT, SIM_ANSW }, simSay, simVoice, simRec, simMsgTick, simGiftName, SIMMSG: { SIM_MSG, SIM_URGENT, SIM_REC, SIM_QUIET, SIM_BAN, SIM_MSGS, SIM_LINES, SIM_NOUN }, selectCiv, simNote, simTick, simKind, simSus, simSeen, simStage, simMean, simList, simKeeps, sanSim, SIM: { SIM_ERA, SIM_NOTE, SIM_HAND, SIM_FORGET, SIM_ARCH, SIM_FAR, SIM_TRAIT, SIM_MOD }, occEnd, occEndTick, occRates, occShares, occFin, occOut, occFloor, occArkers, occArkLaunch, occStory, occRows, sanFin, drawOccEnd, OCC_ENDS, OCCEND: { OCC_ASIM_T, OCC_ZOO_T, OCC_ARK_T, OCC_ARK_DUR, OCC_LIB_TECH, OCC_HEAL_T, OCC_ARK_FIND, HALV, ARK_NAME, ARK_COL }, cliBegin, cliLevy, cliTick, cliOn, cliOf, cliShips, sanCli, CLI: { CLI_T, CLI_RES_T, CLI_LEV_T, CLI_LEV_MAX, CLI_SHIP_P, CLI_SHIPS, CLI_COL }, occClearPow, findEvent, occStTick, occStOf, occCacheOf, occK, occKn, occBurn, occNearest, OCC_RUN, OCC_ST, OCCST: { OCC_ACT_T, OCC_CACHE_K, OCC_FLOOR, OCC_BURN_T, OCC_FIND }, doReaction, chooseResponse, queueReaction, ELINFO, EVINFO, drawOccSt, resBegin, resTick, resPick, resOn, inRes, sanRes, RES: { RES_PER, RES_MIN, RES_MAX, RES_POP, RES_TIER, RES_H }, tierOf, sitesOf, spawnPeople, migrateCiv, updateTerritories, shipTick, tbLocked, occAlTick, occAlOf, occAlShare, occClearAt, occAlCap, OCCAL: { OCC_AL_GROW, OCC_AL_SPREAD, OCC_AL_FADE, OCC_AL_R0, OCC_AL_R1, OCC_AL_CLEAR, OCC_AL_FOOD }, isLand, infoContent, occLand, occTick, occSites, occWithdraw, occStage, occPop, occLive, sanOcc, tbAdvanced, OCC: { OCC_GROW, OCC_GAP, OCC_MAX }, get W() { return W; }, V, UI, setZoom, enterFS, exitFS, toggleTools, step, applyEvent, findEvent, EVENTS, render, newWorld, serialize, loadWorld, sanitizeWorld, setTool, worldClick, placeElement, nuclearWar, tipTarget, W2S, S2W, gy, FATES, fateDrives, fateTick, startFate, endFate, tbChoose, tbBroadcast, energyOf, foundBase, spaceTick, placeSpace, spaceKnown, UI, reachEnding, showEpilogue, riseAgain, ENDINGS, updateUI, machNudge, XSTARS, GAL_INFO, lensOn, lensXY, shipCurve, launchShip, nearFreeStar, starsTaken, sanFrom, COL_SHIP: { COL_SHIP_POP, COL_SHIP_AGE, COL_SHIP_RATE, SHIPS_MAX }, lostMarks, LOST_MAX, lensTarget, shipFocus, focusWorld, log, sanitizeHTML, worldLines, WORLDN, LENS_Z, shipTick, shipLog, vlogText, sanVlog, VMARK, STAR_LY, starLy, worldLights, worldLightCount, worldLightK, worldNight, worldLand, orbitTipBody, lensR, lensBox, drawLens, starPos, toggleFsLog, openHistory, HIST_MAX, orbitTarget, bodyAt, focusBody, bodyLines, drawFocus, mergeCiv, canMerge, ensureLayout, machineRise, machineCiv, mwTick, sanitizeMW, careBegin, careTick, careOf, careCiv, sanitizeCare, doReaction, chooseResponse, machRate, machAdd, machTick, fateCtx, keepersOf, keepStart, keepEl, keepersTick, startSupervolcano, startAsteroid, tryDeflect, deflectChance, rockImpact, leaveRuins, ruinBonus, startWinter, startPandemic, tipWarming, endTick, winterK, crisisMeta, temp, tempGH, seaY, sunK, sunHeat, sunTick, sunRGB, updateWars, tipBody, silDiscover, silKind, silTick, silFear, silStance, silPick, silShips, silShares, silShift, SIL_STANCE, SIL_SHIFT, SIL_FEAR, fateDrives, silOn, sanSil, SIL: { SIL_MIN, SIL_MAX, SIL_NAMES, SIL_KINDS }, drawGalaxy, gdnTick, gdnOf, gdnAll, gdnReady, gdnEndTick, gardenRows, gardenStory, sanGdnEnd, showEpilogue, gdnFit, gdnCan, gdnOnF, gdnPeoples, drawGarden, GDN: { GDN_PULL, GDN_ALL_K, GDN_FOREST, GDN_WILD, GDN_HOLD, GDN_TIME, GDN_K, GDN_JOIN, GDN_DRIFT, GDN_DRIFT_ERA, GDN_TRAIT }, policyOf, ascTick, ascOn, ascOf, ascMinds, ascDark, ascShare, ascRate, ascGreen, ascWild, ascOver, ascHold, ascFoe, ascSplit, ascHoldTick, ascResolve, ascWarEnd, ascWarChance, ascHoldText, ascHoldWar, sanHold, strength, startWar, endWar, conquer, HOLD_NAMES, ascGreenTick, natureTick, ASC: { ASC_TIME, ASC_K, ASC_RATE, ASC_GREEN, ASC_REGROW, ASC_SPLIT, ASC_TEN, ASC_DRONE, ASC_TEN_TRAIT, ASC_TRUCE, ASC_ZEAL }, engTick, voyTick, voyBegin, voyCrisis, voyEscape, voyU, voyFar, voyCold, voyUnder, voyJup, voyA, voyLossChance, newSun, NEWSUN, VOY: { VOY_SPAN, VOY_COLD, VOY_JUP, VOY_ARRIVE }, engOn, engOf, engBuilder, engBuilders, engProgress, engReady, engX, engFire, ENG: { ENG_TIME, ENG_WAR, ENG_FIRE }, SUN: { SUN_TEMP, SUN_FADE, SUN_DATE, SUN_SAY }, greyStart, greyTick, greyOn, greyShare, greyOf, greyBurnAt, greyPower, sanitizeGrey, greyClock, buildTex, TEX, sunG, gOmega, panBy, setPan, panW, GYEAR, GBAR_W, GARM_W, GAL, GREY: { GREY_MIN, GREY_RATE, GREY_END, GREY_FLEE, GREY_BURN }, orbAng, YEAR_SEC, PLANETS, skyPh, sunPh, updSky, moonPh, skyNow, skyX, refrac, DAY_SEC, horVec, eclToEq, SKYC: { SKY_LAT, SKY_OBL, SKY_YEAR, MOON_INC, MOON_NODE }, MOON: { MOON_SYN, MOON_ANO, MOON_E, MOON_R } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
 })();
 </script>

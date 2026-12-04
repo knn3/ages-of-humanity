@@ -1,0 +1,12 @@
+{
+  "name": "aoh-narrator",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Ages of Humanity chronicle narrator: a small Cloudflare Worker that asks Workers AI for each age's story (NAR-01)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy"
+  }
+}
