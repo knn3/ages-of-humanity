@@ -22,6 +22,7 @@ Live version: https://claude.ai/artifact/GFVdMcCoxYPrnCGJKF9ihw (owner's account
 | Info about things further out: mining claims in the solar system (Helium-3, asteroid mines, ice moons), ships between the stars, star colonies | **Left or right click** them in the solar-system and galaxy views |
 | See the Sun's place in the Milky Way | Zoom all the way out; click the Sun or the galaxy's centre for what they are |
 | Read everything that has happened | **See all** on the Chronicle panel (or on the feed in full screen): every line, with filters, search and either order |
+| Have each age retold as a short story | **Narrator** in the header (off by default; needs the small proxy in `narrator/`), then **Story** on the Chronicle panel |
 | Fold away the chronicle feed in full screen | Click **Chronicle** above it (remembered; while folded it counts new lines) |
 | A close look at the Sun, the Moon or a planet | In the solar-system view, **left click** it (bases, colonies, mines and the Sun's swarm, and what is going on). Click anywhere, scroll or press Esc to zoom back out; clicking Earth takes you back down to the globe |
 | Info about a people | The **i** on its city label |
@@ -35,3 +36,4 @@ Live version: https://claude.ai/artifact/GFVdMcCoxYPrnCGJKF9ihw (owner's account
 - `docs/`: architecture, gameplay, testing, changelog, workflow
 - `tickets/`: the full ticket list (Excel and CSV)
 - `tests/`: headless Playwright tests
+- `narrator/`: the optional narrator's proxy (a Cloudflare Worker that asks a free Workers AI model; no API key)
